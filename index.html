@@ -4,13 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="theme-color" content="#040506" />
-  <title>Bottleography — Usually, the dead ones</title>
+  <title>Bottleography — Ask him how it started</title>
   <link rel="icon" href="data:," />
   <link rel="stylesheet" href="./style.css" />
   <script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js" } }</script>
 </head>
-<body>
-  <canvas id="world" aria-label="A painted 3D room"></canvas>
+<body class="at-title">
+  <canvas id="world" aria-label="The room you are in"></canvas>
   <div id="tooltip" hidden></div>
   <header id="place" class="place"></header>
   <nav class="tools" aria-label="Tools">
@@ -18,6 +18,7 @@
     <button id="history-toggle" aria-haspopup="dialog">History <kbd>H</kbd></button>
     <button id="fullscreen-toggle" aria-label="Toggle fullscreen">Fullscreen</button>
   </nav>
+  <p id="caption" class="caption" aria-live="polite"></p>
   <div id="title-card" class="title-card" aria-live="polite"></div>
   <section class="stage" aria-label="Dialogue">
     <article id="end" hidden></article>
@@ -33,6 +34,13 @@
     <button id="history-close" class="journal-close" aria-label="Close history">Close <kbd>Esc</kbd></button>
     <div id="history" class="history"></div>
   </dialog>
+  <main id="front" class="front">
+    <h1><span>Bottle</span><span>ography</span></h1>
+    <p class="tagline">Ask him how it started.</p>
+    <button id="begin" disabled>Begin</button>
+    <p id="front-status" class="headphones" role="status">Wear headphones if you have them.</p>
+    <p class="warning">Content warning: fire, and people trapped in it.</p>
+  </main>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

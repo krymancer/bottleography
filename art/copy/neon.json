@@ -1,0 +1,82 @@
+{
+  "title": {
+    "tagline": "Usually, the dead ones.",
+    "start": "Begin",
+    "headphones": "Wear headphones if you have them.",
+    "warning": "Content warning: fire, the death of villagers, and implied killing."
+  },
+  "arrival": [
+    {
+      "kind": "narr",
+      "text": "Neon buzzes overhead, pooling red in the gutter. Inside your coat, the damp diary sits heavy against your ribs."
+    },
+    {
+      "kind": "thought",
+      "text": "You step round the loose flagstone by the door without looking down. You’ve never been to Wharf Street, yet your boots already know which stone gives."
+    }
+  ],
+  "visions": {
+    "fire": {
+      "a": "Winter came early. The village waited quietly in the snow.",
+      "b": "One lamp in his hand, and every roof burning.",
+      "after": "You blink back to the bar with the taste of woodsmoke in your throat. You glance down at your thumb, expecting soot, and find only ink."
+    },
+    "lock": {
+      "a": "Daylight snow. Mara on the chapel roof, her boots swinging free.",
+      "b": "Light leaked round the shut door. He stood holding the key.",
+      "after": "The room returns, and your right hand is closed in a fist on the table. You have to tell your fingers to let go."
+    },
+    "river": {
+      "a": "Just the black river, and one set of footprints walking away.",
+      "b": "Waist-deep in black water, carrying a child in a red coat.",
+      "after": "Your jaw aches from clenching your teeth, and your shins are numb to the bone. You look down at your notebook, unsure which column to put a saved child in."
+    }
+  },
+  "fates": {
+    "spared": "You walk out hungry.",
+    "compelled": "By morning, you were never there.",
+    "fed": "Nobody turns the sign off."
+  },
+  "endings": {
+    "Hero": "A forgiving draft. Next time you forget, try believing the wet diary instead.",
+    "Monster": "A harsh draft. Next time you forget, try believing the man you met."
+  },
+  "punchup": [
+    {
+      "file": "story.js",
+      "old": "Thursday comes the way bad news does: slowly, then all at once. The Last Light sits at the end of Wharf Street with half its sign burned out, and the rain has been at it all night.",
+      "new": "Thursday turns up before you are ready for it. The Last Light sits at the end of Wharf Street with half its sign burnt out, and the rain has been at it all night.",
+      "why": "Cuts a worn cliché and aligns British spelling."
+    },
+    {
+      "file": "story.js",
+      "old": "She repaired the chapel roof. That’s the first thing I think of. Not her face, not her voice. Her boots dangling from a ladder. She’d hold the nails between her teeth, like she had a mouth full of little silver bones. Everyone else was afraid of heights. She said heights were just distance with an opinion.",
+      "new": "She repaired the chapel roof. That’s the first thing I think of. Her boots dangling from a ladder. She’d hold the nails between her teeth, like a mouth full of little silver bones. Everyone else was afraid of heights. She said a fall only mattered at the bottom.",
+      "why": "Replaces a modern quip with plainer 1683 speech."
+    },
+    {
+      "file": "story.js",
+      "old": "Something that stays. I had a brother once. I know because I remember being jealous. The person is gone, but the jealousy survived him. Imagine that. Carrying the shape of a wound after you’ve forgotten the knife. Now multiply it by every person who has ever loved you.",
+      "new": "Something that stays. I had a brother once. I know because I remember being jealous. The brother is gone, and the jealousy outlived him. You keep the shape of the cut long after you’ve forgotten the blade, with everyone who ever loved you.",
+      "why": "Drops the lecturing tone and tightens the image."
+    },
+    {
+      "file": "story.js",
+      "old": "You kept to the stories. A lamp, a key, a closed hand. You wrote him the way Bellwether would have: a madman who smiled at the word counting. Whatever he has forgotten, the page will remember.",
+      "new": "You kept to the stories. A lamp in the grain house, and a closed hand on a key. You wrote him the way Bellwether would have: a cold man who smiled when he spoke of the counting. Whatever he has forgotten, the page will remember.",
+      "why": "Fixes awkward phrasing and drops the triplet."
+    },
+    {
+      "file": "asides.js",
+      "old": "He leans into the lamp for the first time. You wish he hadn’t. Then he leans back, and you’re grateful for the dark.",
+      "new": "He leans into the lamp for the first time. The yellow light sits on his skin like cold wax, and the smile stays fixed at the corners of his mouth. Then he leans back into the dark.",
+      "why": "Replaces told dread with concrete visual detail."
+    },
+    {
+      "file": "asides.js",
+      "old": "There was never a stranger. There is the one who remembers and the one who forgets. Every few decades the hunger eats the memories too. So you write yourself a letter. You wrap the journal. You book a table at the Last Light, and you interview the only man who knows what you did.",
+      "new": "There was never a stranger. Only the half of you that remembers and the half that forgets. Every few decades the hunger takes the memories too, so you leave yourself the letter and the journal, and come to the Last Light to question the only man who knows what you did.",
+      "why": "Cuts checklist rhythm and the odd table booking."
+    }
+  ]
+}

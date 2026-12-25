@@ -1,25 +1,41 @@
-// The Last Light and the writer's study, built from primitives and painted in post.
+// Three rooms lit in Blender (street, study, bar), an alley built here, the people in them, and the camera.
 // Story code drives it through shots, mood and cues; nothing here knows the plot.
 import * as THREE from "three";
 import { lampFlicker, smokingFrame } from "./scenery.js";
+import { loadRoom, loadModel, loadPicture, makeMirror } from "./baked.js";
+import { makePost, MAX_GLOWS } from "./post.js";
 
-const DESK = new THREE.Vector3(40, 0, 0);
-const SHOTS = {
-  "desk-parcel": { pos: [40.9, 1.75, 1.15], look: [40, 0.78, -0.5], fov: 34 },
-  desk: { pos: [42.6, 2.7, 2.7], look: [40, 0.95, -0.4], fov: 32 },
-  shelf: { pos: [41.6, 1.9, 1.4], look: [40.2, 2.1, -1.9], fov: 38 },
-  bar: { pos: [6.2, 6.2, 7.4], look: [0.2, 0.9, -0.8], fov: 30 },
-  table: { pos: [1.9, 2.15, 2.8], look: [-0.1, 1.05, -0.7], fov: 34 },
-  prey: { pos: [3.1, 1.62, -3.7], look: [0.3, 1.7, 0.9], fov: 38 },
-  exit: { pos: [5.5, 3.6, 6.5], look: [1.5, 0.9, 0.5], fov: 34 },
+// push: metres the camera creeps toward its subject. focus: metres to the sharp plane. aperture 0 keeps all of it sharp.
+export const SHOTS = {
+  title: { room: "street", pos: [0.7, 0.85, 12.4], look: [-1.75, 2.15, 0], fov: 36, focus: 8, aperture: 5, push: 1.6, slow: 60 },
+  door: { room: "street", pos: [1.55, 0.75, 7.2], look: [-0.15, 2.0, 0], fov: 37, focus: 5.4, aperture: 5, push: 1.2, slow: 26 },
+  "desk-parcel": { room: "study", pos: [0.95, 1.62, 0.62], look: [0.06, 0.80, -0.72], fov: 33, focus: 1.75, aperture: 7, push: 0.16, slow: 30 },
+  desk: { room: "study", pos: [1.95, 1.75, 1.7], look: [-0.1, 1.02, -0.75], fov: 36, focus: 2.9, aperture: 6, push: 0.35, slow: 34 },
+  page: { room: "study", pos: [0.42, 1.34, 0.18], look: [-0.16, 1.0, -0.86], fov: 30, focus: 1.1, aperture: 8, push: 0.1, slow: 30 },
+  shelf: { room: "study", pos: [1.0, 1.35, 1.1], look: [0.1, 2.05, -1.9], fov: 42, focus: 3, aperture: 3, push: 0.7, slow: 30 },
+  bar: { room: "bar", pos: [5.3, 1.75, 4.7], look: [-0.2, 1.15, -1.1], fov: 42, focus: 6, aperture: 5, push: 1.1, slow: 30 },
+  table: { room: "bar", pos: [1.75, 1.42, 1.95], look: [-0.12, 1.02, -0.55], fov: 36, focus: 2.6, aperture: 7, push: 0.18, slow: 40 },
+  him: { room: "bar", pos: [0.5, 1.12, 0.62], look: [-0.05, 1.13, -0.9], fov: 34, focus: 1.55, aperture: 8, push: 0.14, slow: 26, beam: 0.35 },
+  you: { room: "bar", pos: [-0.72, 1.28, -0.72], look: [0.12, 1.08, 0.95], fov: 36, focus: 1.8, aperture: 8, push: 0.12, slow: 26, beam: 0.35 },
+  hands: { room: "bar", pos: [0.62, 1.22, 0.55], look: [-0.03, 0.80, -0.22], fov: 32, focus: 1.05, aperture: 9, push: 0.08, slow: 24, beam: 0.3 },
+  keeper: { room: "bar", pos: [0.3, 1.35, 0.4], look: [2.7, 1.5, -3.7], fov: 24, focus: 4.6, aperture: 9, push: 0.3, slow: 26, glass: 1 },
+  mirror: { room: "bar", pos: [0.545, 1.30, -3.0], look: [0.365, 1.225, -5.2], fov: 13.5, focus: 1.6, aperture: 0, push: 0.1, slow: 20, glass: 4.0 },
+  empty: { room: "bar", pos: [0.32, 1.5, 1.25], look: [-0.05, 0.88, -0.75], fov: 38, focus: 1.9, aperture: 6, push: 0.25, slow: 26 },
+  counter: { room: "bar", pos: [2.35, 1.52, -1.75], look: [2.93, 1.42, -3.62], fov: 34, focus: 1.95, aperture: 7, push: 0.12, slow: 40, glass: 1 },
+  exit: { room: "bar", pos: [4.35, 1.30, 2.0], look: [6.9, 1.42, 3.75], fov: 40, focus: 2.9, aperture: 5, push: 0.25, slow: 30 },
+  alley: { room: "alley", pos: [0.55, 1.30, 4.4], look: [0.12, 1.22, 0], fov: 36, focus: 3.4, aperture: 4, push: 0.9, slow: 60 },
+  bolt: { room: "alley", pos: [0.42, 1.36, 0.95], look: [0.02, 1.16, 0.05], fov: 32, focus: 1.0, aperture: 8, push: 0.05, slow: 20 },
+  burning: { room: "street", pos: [0.5, 0.62, 9.6], look: [-0.35, 2.25, 0], fov: 38, focus: 6.4, aperture: 4, push: 0.8, slow: 50 },
+  away: { room: "street", pos: [0.55, 1.0, 11.6], look: [-0.5, 2.0, 0], fov: 32, focus: 4.6, aperture: 5, push: -0.5, slow: 60 },
 };
 
 function rng(seed) {
   return () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
 }
 const rand = rng(1683);
+const V = (a) => new THREE.Vector3(...a);
 function mat(color, extra = {}) {
-  return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, flatShading: true, ...extra });
+  return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...extra });
 }
 function mesh(geometry, material, x = 0, y = 0, z = 0, parent) {
   const m = new THREE.Mesh(geometry, material);
@@ -40,206 +56,180 @@ function canvasTexture(w, h, draw, repeat = [1, 1]) {
   t.repeat.set(...repeat);
   return t;
 }
-const planks = (tone) =>
+const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
+const clamp = THREE.MathUtils.clamp;
+
+// Paper that has been handled: fibre, creases, a tide line where the wet got in.
+const paperTexture = (tone, stain) =>
   canvasTexture(256, 256, (g, w, h) => {
-    for (let y = 0; y < h; y += 32)
-      for (let x = (y / 32) % 2 ? -64 : 0; x < w; x += 128) {
-        const v = 0.75 + rand() * 0.4;
-        g.fillStyle = `rgb(${tone[0] * v},${tone[1] * v},${tone[2] * v})`;
-        g.fillRect(x, y, 128, 32);
-        g.fillStyle = "rgba(0,0,0,.55)";
-        g.fillRect(x, y, 2, 32);
-        for (let i = 0; i < 6; i++) {
-          g.fillStyle = `rgba(0,0,0,${rand() * 0.12})`;
-          g.fillRect(x, y + rand() * 32, 128, 1);
-        }
-      }
-    g.fillStyle = "rgba(0,0,0,.6)";
-    for (let y = 0; y < h; y += 32) g.fillRect(0, y, w, 2);
-  }, [4, 4]);
-const wallpaper = canvasTexture(128, 128, (g, w, h) => {
-  g.fillStyle = "#1d2a24";
-  g.fillRect(0, 0, w, h);
-  for (let x = 0; x < w; x += 32) {
-    g.fillStyle = "#24342c";
-    g.fillRect(x, 0, 12, h);
-    g.fillStyle = "#3a3524";
-    for (let y = 8; y < h; y += 32) g.fillRect(x + 20, y, 5, 9);
-  }
-  for (let i = 0; i < 400; i++) {
-    g.fillStyle = `rgba(0,0,0,${rand() * 0.25})`;
-    g.fillRect(rand() * w, rand() * h, 3, 3);
-  }
-}, [6, 2]);
-
-// One coat, one body. The stranger and the writer are cut from the same pattern.
-// hat: the wide brim the immortal wears. Under it the face stays in its own shadow; only the hands catch the lamp.
-function makeFigure({ coat = 0x23262b, skin = 0xc2ad99, hair = 0x1a1512, seated = true, apron = false, hat = false }) {
-  const g = new THREE.Group();
-  const coatM = mat(coat), skinM = mat(skin, { roughness: 0.7 }), legM = mat(0x16171a), shoeM = mat(0x0b0b0c);
-  const faceM = hat ? mat(0x1c1715, { roughness: 1 }) : skinM;
-  const hip = seated ? 0.5 : 0.95;
-  for (const side of [-1, 1]) {
-    if (seated) {
-      mesh(box(0.17, 0.16, 0.48), legM, side * 0.11, hip, 0.2, g);
-      mesh(box(0.14, 0.46, 0.14), legM, side * 0.11, hip - 0.25, 0.42, g);
-      mesh(box(0.12, 0.08, 0.24), shoeM, side * 0.11, 0.04, 0.48, g);
-    } else {
-      mesh(box(0.15, 0.9, 0.16), legM, side * 0.11, 0.47, 0, g);
-      mesh(box(0.12, 0.08, 0.26), shoeM, side * 0.11, 0.04, 0.05, g);
+    g.fillStyle = `rgb(${tone})`;
+    g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 2600; i++) {
+      g.fillStyle = rand() > 0.5 ? `rgba(255,240,210,${rand() * 0.06})` : `rgba(30,15,5,${rand() * 0.12})`;
+      g.fillRect(rand() * w, rand() * h, 1 + rand() * 7, 1);
     }
-  }
-  const torso = mesh(cyl(0.25, 0.2, 0.66, 8), coatM, 0, hip + 0.34, 0, g);
-  torso.scale.z = 0.68;
-  if (seated) mesh(box(0.44, 0.34, 0.1), coatM, 0, hip - 0.04, -0.16, g);
-  else mesh(cyl(0.22, 0.29, 0.55, 8, true), coatM, 0, hip - 0.18, 0, g).material.side = THREE.DoubleSide;
-  if (apron) mesh(box(0.36, 0.7, 0.05), mat(0x8c826f), 0, hip + 0.05, 0.15, g);
-  mesh(cyl(0.11, 0.17, 0.17, 8, true), coatM, 0, hip + 0.72, 0, g).material.side = THREE.DoubleSide;
-  const head = new THREE.Group();
-  head.position.set(0, hip + 0.88, 0);
-  g.add(head);
-  mesh(new THREE.SphereGeometry(0.115, 8, 6), faceM, 0, 0, 0, head).scale.set(0.9, 1.14, 1);
-  if (hat) {
-    const felt = mat(0x111214, { side: THREE.DoubleSide });
-    const brim = mesh(cyl(0.27, 0.29, 0.018, 14), felt, 0, 0.085, 0.02, head);
-    brim.rotation.x = 0.16;
-    mesh(cyl(0.115, 0.13, 0.15, 10), felt, 0, 0.16, 0, head).rotation.x = 0.1;
-    mesh(cyl(0.132, 0.132, 0.03, 10, true), mat(0x050505, { side: THREE.DoubleSide }), 0, 0.11, 0.003, head);
-    mesh(cyl(0.13, 0.2, 0.2, 9, true), coatM, 0, -0.16, -0.01, head).material.side = THREE.DoubleSide;
-  } else mesh(new THREE.SphereGeometry(0.122, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2.7), mat(hair), 0, 0.05, -0.015, head);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
-  const eyes = [-1, 1].map((s) => mesh(new THREE.SphereGeometry(0.016, 6, 4), eyeM, s * 0.04, 0.01, 0.1, head));
-  eyes.forEach((e) => (e.visible = false));
-  const arms = [-1, 1].map((side) => {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.27, hip + 0.6, 0);
-    g.add(shoulder);
-    mesh(new THREE.CapsuleGeometry(0.058, 0.24, 3, 6), coatM, 0, -0.15, 0, shoulder);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.31;
-    shoulder.add(elbow);
-    mesh(new THREE.CapsuleGeometry(0.052, 0.22, 3, 6), coatM, 0, -0.13, 0, elbow);
-    const hand = mesh(new THREE.SphereGeometry(0.05, 6, 5), skinM, 0, -0.29, 0, elbow);
-    return { shoulder, elbow, hand };
-  });
-  return { group: g, head, arms, eyes };
-}
-
-// The writer, when the room is empty enough. Too tall, too thin, wrapped and patient.
-function makeMonster() {
-  const g = new THREE.Group();
-  const rag = mat(0x14110f, { side: THREE.DoubleSide });
-  const skin = mat(0x6e6660, { roughness: 0.5 });
-  for (const s of [-1, 1]) mesh(box(0.1, 1.3, 0.12), mat(0x0c0b0b), s * 0.13, 0.65, 0, g);
-  const skirtGeo = new THREE.CylinderGeometry(0.2, 0.5, 1.55, 11, 5, true);
-  const p = skirtGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const low = 1 - (p.getY(i) + 0.775) / 1.55;
-    p.setXYZ(i, p.getX(i) * (1 + (rand() - 0.5) * 0.3 * low), p.getY(i) - rand() * 0.25 * low * low, p.getZ(i) * (1 + (rand() - 0.5) * 0.3 * low));
-  }
-  skirtGeo.computeVertexNormals();
-  mesh(skirtGeo, rag, 0, 1.05, 0, g);
-  const spine = new THREE.Group();
-  spine.position.y = 1.7;
-  spine.rotation.x = 0.5;
-  g.add(spine);
-  mesh(cyl(0.3, 0.17, 0.85, 8), rag, 0, 0.4, 0, spine).scale.z = 0.6;
-  const head = new THREE.Group();
-  head.position.set(0, 0.95, 0.08);
-  spine.add(head);
-  mesh(new THREE.ConeGeometry(0.22, 0.62, 7, 1, true), rag, 0, 0.12, -0.04, head).rotation.x = -0.25;
-  mesh(new THREE.SphereGeometry(0.14, 8, 6), new THREE.MeshBasicMaterial({ color: 0x000000 }), 0, -0.05, 0.04, head);
-  const eyeM = new THREE.MeshBasicMaterial({ color: 0xff2414 });
-  for (const s of [-1, 1]) mesh(new THREE.SphereGeometry(0.022, 6, 4), eyeM, s * 0.055, -0.03, 0.15, head);
-  const glow = new THREE.PointLight(0xff1a0a, 0, 2.5, 2);
-  glow.position.set(0, -0.03, 0.25);
-  head.add(glow);
-  const arms = [-1, 1].map((side) => {
-    const shoulder = new THREE.Group();
-    shoulder.position.set(side * 0.3, 0.72, 0);
-    spine.add(shoulder);
-    mesh(new THREE.CapsuleGeometry(0.05, 0.55, 3, 6), rag, 0, -0.3, 0, shoulder);
-    const elbow = new THREE.Group();
-    elbow.position.y = -0.62;
-    shoulder.add(elbow);
-    mesh(new THREE.CapsuleGeometry(0.04, 0.6, 3, 6), skin, 0, -0.32, 0, elbow);
-    for (let f = 0; f < 4; f++) {
-      const claw = mesh(new THREE.ConeGeometry(0.014, 0.26, 4), skin, (f - 1.5) * 0.028, -0.78, 0.02, elbow);
-      claw.rotation.x = Math.PI + (f - 1.5) * 0.08;
+    for (let i = 0; i < 9; i++) {
+      g.strokeStyle = `rgba(40,22,10,${0.1 + rand() * 0.16})`;
+      g.beginPath();
+      g.moveTo(rand() * w, rand() * h);
+      g.lineTo(rand() * w, rand() * h);
+      g.stroke();
     }
-    return { shoulder, elbow };
+    for (let i = 0; i < stain; i++) {
+      const x = rand() * w, y = rand() * h, r = 24 + rand() * 60, s = g.createRadialGradient(x, y, r * 0.2, x, y, r);
+      s.addColorStop(0, "rgba(40,22,10,.10)");
+      s.addColorStop(0.88, "rgba(40,22,10,.22)");
+      s.addColorStop(1, "rgba(40,22,10,0)");
+      g.fillStyle = s;
+      g.fillRect(0, 0, w, h);
+    }
   });
-  return { group: g, head, arms, glow, spine };
+
+// A person modelled in Blender: a body with morphs along one movement, and a head that can turn.
+async function loadActor(name) {
+  const root = await loadModel(name);
+  const g = new THREE.Group();
+  g.add(root);
+  const body = root.getObjectByName("body"), head = root.getObjectByName("head");
+  const morphs = [], materials = new Set();
+  root.traverse((m) => {
+    if (!m.isMesh) return;
+    m.castShadow = m.receiveShadow = true;
+    m.frustumCulled = false;
+    if (m.morphTargetInfluences) morphs.push(m);
+    materials.add(m.material);
+    if (m.material.name === "coat" || m.material.name === "band") m.material.side = THREE.DoubleSide;
+  });
+  const track = (key) => {
+    const raw = body.userData[key], out = [];
+    // Blender's axes, stored in metres
+    for (let i = 0; i < raw.length; i += 3) out.push(new THREE.Vector3(raw[i], raw[i + 2], -raw[i + 1]));
+    return out;
+  };
+  const hand = track("hand"), knuckle = track("knuckle");
+  const at = (list, p, out) => {
+    const i = Math.min(list.length - 1, Math.floor(p)), j = Math.min(list.length - 1, i + 1);
+    return out.lerpVectors(list[i], list[j], p - i);
+  };
+  return {
+    group: g, body, head, headRest: head.quaternion.clone(), materials: [...materials],
+    handAt: (p, out) => at(hand, p, out),
+    knuckleAt: (p, out) => at(knuckle, p, out),
+    // p: 0 is the resting pose, 4 the end of the movement.
+    pose(p) {
+      for (const m of morphs) for (let i = 0; i < m.morphTargetInfluences.length; i++) m.morphTargetInfluences[i] = Math.max(0, 1 - Math.abs(p - (i + 1)));
+    },
+    look(x, y, z = 0) {
+      head.quaternion.setFromEuler(new THREE.Euler(x, y, z)).multiply(this.headRest);
+    },
+  };
 }
 
-function makeBottleGeometry() {
-  const pts = [[0, 0], [0.07, 0], [0.076, 0.02], [0.076, 0.2], [0.06, 0.245], [0.026, 0.285], [0.022, 0.37], [0.027, 0.375], [0, 0.375]];
-  return new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 8);
+const rainVert = `attribute float seed; uniform float time; uniform vec3 area; varying float vA;
+void main(){ vec3 p = position; float sp = 7.0 + seed * 3.0; p.y = mod(p.y - time * sp - seed * 9.0, area.y); float end = uv.y; p.y += end * (0.34 + seed * 0.2); p.x += end * 0.03;
+  vec4 mv = modelViewMatrix * vec4(p, 1.0); mv.x += (uv.x - 0.5) * 0.007 * (1.0 + seed); gl_Position = projectionMatrix * mv; vA = (1.0 - end) * smoothstep(0.4, 1.6, -mv.z); }`;
+const rainFrag = `uniform vec3 tint; varying float vA; void main(){ gl_FragColor = vec4(tint * vA, vA * 0.5); }`;
+function makeRain(count, w, h, d) {
+  const pos = [], uv = [], seed = [], idx = [];
+  for (let i = 0; i < count; i++) {
+    const x = (rand() - 0.5) * w, y = rand() * h, z = (rand() - 0.5) * d, s = rand();
+    for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
+      pos.push(x, y, z);
+      uv.push(a, b);
+      seed.push(s);
+    }
+    const k = i * 4;
+    idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute("seed", new THREE.Float32BufferAttribute(seed, 1));
+  g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { time: { value: 0 }, area: { value: new THREE.Vector3(w, h, d) }, tint: { value: new THREE.Color(0.25, 0.3, 0.4) } }, vertexShader: rainVert, fragmentShader: rainFrag, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+  m.frustumCulled = false;
+  return m;
 }
 
-const paintVert = "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }";
-// Kuwahara turns the low-res render into blotted oil. Hunger and nightfall grade toward blood.
-const paintFrag = `
-uniform sampler2D tScene; uniform vec2 texel; uniform float time, hunger, night, glitch;
-varying vec2 vUv;
-float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main(){
-  vec2 uv = vUv;
-  if (glitch > 0.0) {
-    float row = floor(uv.y * 48.0);
-    float h = hash(vec2(row, floor(time * 24.0)));
-    if (h > 1.0 - glitch * 0.6) uv.x += (hash(vec2(row, time)) - 0.5) * 0.1 * glitch;
-  }
-  vec3 mean[4]; vec3 sq[4];
-  for (int q = 0; q < 4; q++) { mean[q] = vec3(0.0); sq[q] = vec3(0.0); }
-  for (int j = 0; j <= 2; j++) for (int i = 0; i <= 2; i++) {
-    vec3 a = texture2D(tScene, uv + vec2(-i, -j) * texel).rgb;
-    vec3 b = texture2D(tScene, uv + vec2( i, -j) * texel).rgb;
-    vec3 c = texture2D(tScene, uv + vec2(-i,  j) * texel).rgb;
-    vec3 d = texture2D(tScene, uv + vec2( i,  j) * texel).rgb;
-    mean[0] += a; sq[0] += a * a; mean[1] += b; sq[1] += b * b;
-    mean[2] += c; sq[2] += c * c; mean[3] += d; sq[3] += d * d;
-  }
-  vec3 col = vec3(0.0); float best = 1e9;
-  for (int q = 0; q < 4; q++) {
-    vec3 m = mean[q] / 9.0; vec3 v = abs(sq[q] / 9.0 - m * m);
-    float s = v.r + v.g + v.b;
-    if (s < best) { best = s; col = m; }
-  }
-  float lum = dot(col, vec3(0.299, 0.587, 0.114));
-  col = mix(col, col * vec3(0.78, 1.0, 0.92) + vec3(0.004, 0.009, 0.01), smoothstep(0.25, 0.0, lum));
-  vec3 blood = vec3(lum * 1.5, lum * 0.18, lum * 0.2);
-  col = mix(col, blood, clamp(hunger * 0.32 * (1.0 - lum) + night * 0.75, 0.0, 1.0));
-  col *= 1.0 - night * 0.35;
-  gl_FragColor = vec4(col, 1.0);
-}`;
-const screenFrag = `
-uniform sampler2D tPaint; uniform vec2 resolution; uniform float time, hunger, beat, fade, night;
-varying vec2 vUv;
-float hash(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-void main(){
-  vec2 d = (vUv - 0.5);
-  float ab = hunger * 0.0025 + beat * 0.006;
-  vec3 col = vec3(texture2D(tPaint, vUv + d * ab).r, texture2D(tPaint, vUv).g, texture2D(tPaint, vUv - d * ab).b);
-  col = aces(col * 1.35);
-  float v = smoothstep(0.95, 0.25, length(d * vec2(1.25, 1.0)) * (1.0 + beat * 0.35 + night * 0.25));
-  col *= mix(0.25, 1.0, v);
-  gl_FragColor = vec4(col * (1.0 - fade), 1.0);
-  #include <colorspace_fragment>
-  float g = hash(vUv * resolution + fract(time) * 91.0) - 0.5;
-  gl_FragColor.rgb += g * 0.05;
-}`;
+// What the windows look out on: wet glass, and one street lamp smeared across it.
+const paneMaterial = (tint) =>
+  new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, on: { value: 1 }, tint: { value: new THREE.Color(...tint) } },
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float time, on; uniform vec3 tint; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      vec3 drops(vec2 uv, float n, float sp){ vec2 g = uv * vec2(n, n * 0.35); float c = floor(g.x); g.y += time * sp * (0.4 + h(vec2(c, n))) + h(vec2(c, 3.0)) * 9.0; vec2 id = floor(g), f = fract(g) - 0.5;
+        f.x += (h(id) - 0.5) * 0.5; float d = smoothstep(0.22, 0.05, length(f * vec2(1.0, 0.55) + vec2(0.0, 0.1))); float tr = smoothstep(0.10, 0.0, abs(f.x)) * smoothstep(-0.1, 0.5, f.y) * 0.5; return vec3(f * d, max(d, tr) * step(0.45, h(id + 7.0))); }
+      void main(){
+        vec3 a = drops(vUv, 16.0, 0.10), b = drops(vUv + 0.37, 31.0, 0.05);
+        vec2 q = vUv + (a.xy * a.z + b.xy * b.z) * 0.22;
+        float glow = 0.05 / (0.05 + dot(q - vec2(0.62, 0.66), q - vec2(0.62, 0.66)) * 3.0);
+        vec3 col = tint * (0.16 + 0.5 * q.y) + vec3(1.0, 0.62, 0.30) * pow(glow, 2.2) * 0.9;
+        col += (a.z + b.z * 0.6) * tint * 0.9;
+        gl_FragColor = vec4(col * on, 1.0);
+      }`,
+  });
 
-export function startWorld(canvas, { reduced = false, hotspotLabel = () => null, onPick = () => {}, onHover = () => {}, onHoverStart = () => {} } = {}) {
+const smokeMaterial = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, amount: { value: 0 }, light: { value: new THREE.Color(0.9, 0.8, 0.68) } },
+    transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; vec4 mv = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0); mv.x += position.x; gl_Position = projectionMatrix * mv; }",
+    fragmentShader: `uniform float time, amount; uniform vec3 light; varying vec2 vUv;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+      void main(){ float y = clamp(vUv.y, 0.0, 1.0); // multisampling reads past the edge, and pow() of a negative is not a number
+        vec2 p = vec2(vUv.x - 0.5, y * 3.2 - time * 0.42);
+        float sway = (n(vec2(p.y * 1.1, 1.0)) - 0.5) * y * 0.75 + (n(vec2(p.y * 3.1, 5.0)) - 0.5) * y * 0.28;
+        float w = 0.012 + y * y * 0.13; float x = p.x - sway;
+        float a = exp(-x * x / (w * w)) * 0.55 + exp(-pow(x - w * 1.5 * sin(p.y * 2.0), 2.0) / (w * w * 0.25)) * 0.6;
+        a *= 0.45 + 0.9 * n(vec2(x * 16.0, p.y * 2.6)); a *= smoothstep(0.0, 0.03, y) * pow(1.0 - y, 1.5);
+        gl_FragColor = vec4(light * a * amount, a * amount); }`,
+  });
+
+// Fire seen through something: a window, or the gaps in a door.
+const FIRE = `float fh(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+  float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y); }
+  vec3 fire(vec2 p, float t){ vec2 q = vec2(p.x * 2.6, p.y * 1.5 - t * 1.9); q.x += (fn(q * 0.8) - 0.5) * 1.4;
+    float f = fn(q) * 0.55 + fn(q * 2.3 + 4.0) * 0.30 + fn(q * 5.1) * 0.15; f = clamp(f * 1.7 - p.y * 0.20, 0.0, 1.3);
+    return vec3(2.6, 0.62, 0.09) * f * f + vec3(1.6, 1.0, 0.35) * pow(f, 6.0) + vec3(0.22, 0.03, 0.005); }`;
+const fireMaterial = () =>
+  new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, on: { value: 1 } },
+    vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `uniform float time, on; varying vec2 vP; ${FIRE} void main(){ gl_FragColor = vec4(fire(vP + vec2(3.0, 1.2), time) * on, 1.0); }`,
+  });
+function makeSparks(count, w, h, d) {
+  const pos = new Float32Array(count * 3), seed = new Float32Array(count);
+  for (let i = 0; i < count; i++) {
+    pos.set([(rand() - 0.5) * w, rand() * h, (rand() - 0.5) * d], i * 3);
+    seed[i] = rand();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, high: { value: h } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute float seed; uniform float time, high; varying float vL; void main(){ vec3 p = position; p.y = mod(p.y + time * (0.7 + seed * 1.3), high); p.x += sin(time * (1.0 + seed) + seed * 40.0) * 0.25 + p.y * 0.12;
+      vL = (1.0 - p.y / high) * (0.5 + 0.5 * sin(time * 9.0 + seed * 60.0)); vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = 1.0 + 7.0 * seed / -mv.z; }`,
+    fragmentShader: "varying float vL; void main(){ gl_FragColor = vec4(vec3(4.0, 1.1, 0.2) * vL, 1.0); }",
+  }));
+  m.frustumCulled = false;
+  return m;
+}
+
+export function startWorld(canvas, { reduced = false, hotspotLabel = () => null, onPick = () => {}, onHover = () => {}, onHoverStart = () => {}, onProgress = () => {} } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
   renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x040506);
-  scene.fog = new THREE.FogExp2(0x050607, 0.05);
-  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 80);
+  renderer.outputColorSpace = THREE.LinearSRGBColorSpace; // post.js owns the transfer curve
+  renderer.info.autoReset = false;
+  const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 90);
+  const post = makePost(renderer);
+  const mirror = makeMirror(renderer), glass = makeMirror(renderer, "z", -4.52);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const rooms = {};
   const hotspots = {};
   const tag = (name, object) => {
     object.traverse((m) => {
@@ -250,489 +240,724 @@ export function startWorld(canvas, { reduced = false, hotspotLabel = () => null,
     });
     return object;
   };
-
-  scene.add(new THREE.HemisphereLight(0x4a5566, 0x120c08, 2.4));
-
-  // ——— The Last Light ———
-  const bar = new THREE.Group();
-  scene.add(bar);
-  const floor = mesh(new THREE.PlaneGeometry(14, 12), mat(0xffffff, { map: planks([92, 62, 40]), flatShading: false }), 0, 0, 0, bar);
-  floor.rotation.x = -Math.PI / 2;
-  const wallM = mat(0xffffff, { map: wallpaper, flatShading: false });
-  mesh(new THREE.PlaneGeometry(14, 5), wallM, 0, 2.5, -4.6, bar);
-  const left = mesh(new THREE.PlaneGeometry(12, 5), wallM, -6.6, 2.5, 0, bar);
-  left.rotation.y = Math.PI / 2;
-  const trimM = mat(0x2a1c13);
-  mesh(box(14, 1.1, 0.08), trimM, 0, 0.55, -4.55, bar);
-  mesh(box(0.08, 1.1, 12), trimM, -6.55, 0.55, 0, bar);
-  const rainMat = new THREE.ShaderMaterial({
-    uniforms: { time: { value: 0 }, night: { value: 0 } },
-    vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-    fragmentShader: `uniform float time, night; varying vec2 vUv;
-      float h(float n){ return fract(sin(n) * 43758.5453); }
-      void main(){
-        vec3 col = mix(vec3(0.015, 0.02, 0.045), vec3(0.09, 0.13, 0.22), vUv.y);
-        float cols = 60.0; float c = floor(vUv.x * cols);
-        float y = fract(vUv.y * 1.3 + time * (0.5 + h(c) * 0.6) + h(c * 7.1));
-        float s = smoothstep(0.0, 0.1, y) * smoothstep(0.3, 0.1, y) * step(0.5, h(c * 3.3)) * smoothstep(0.5, 0.05, abs(fract(vUv.x * cols) - 0.5));
-        col += s * vec3(0.22, 0.28, 0.36);
-        col += vec3(0.5, 0.35, 0.15) * smoothstep(0.08, 0.0, length(vUv - vec2(0.3, 0.25))) * 0.4;
-        gl_FragColor = vec4(col * (1.0 - night), 1.0);
-      }`,
-  });
-  for (const z of [-1.8, 1.4]) {
-    const win = mesh(new THREE.PlaneGeometry(1.6, 2.1), rainMat, -6.55, 2.2, z, bar);
-    win.rotation.y = Math.PI / 2;
-    mesh(box(0.12, 2.3, 0.1), trimM, -6.5, 2.2, z, bar);
-    mesh(box(0.12, 0.1, 1.8), trimM, -6.5, 2.2, z, bar);
-    mesh(box(0.2, 0.1, 1.9), trimM, -6.48, 1.12, z, bar);
+  // A light that also hangs a halo in the air. core: how small and hot the halo's heart is.
+  function glowLight(room, color, at, { power = 1, range = 7, halo = 1, core = 0.12 } = {}) {
+    const light = new THREE.PointLight(color, power, range, 2);
+    light.position.set(...at);
+    room.scene.add(light);
+    const g = { light, power, halo, core, color: new THREE.Color(color), level: 1 };
+    room.glows.push(g);
+    return g;
   }
-  const windowLight = new THREE.SpotLight(0x4f6c9e, 70, 16, 0.7, 0.8, 1.6);
-  windowLight.position.set(-8.5, 3.4, 0);
-  windowLight.target.position.set(-2, 0, 0);
-  bar.add(windowLight, windowLight.target);
-
-  // The counter, the back bar and its bottles.
-  const wood = mat(0x3b2416), darkWood = mat(0x22150d);
-  mesh(box(6.4, 1.08, 0.75), wood, 2.2, 0.54, -3.25, bar);
-  mesh(box(6.6, 0.07, 0.95), darkWood, 2.2, 1.11, -3.25, bar);
-  mesh(cyl(0.025, 0.025, 6.4, 6), mat(0xb08a4a, { metalness: 0.8, roughness: 0.35 }), 2.2, 0.18, -2.8, bar).rotation.z = Math.PI / 2;
-  mesh(box(6.4, 2.6, 0.06), mat(0x1a2226, { metalness: 0.9, roughness: 0.18 }), 2.2, 2.35, -4.52, bar);
-  const bottleGeo = makeBottleGeometry();
-  const glassColors = [0x2f5b33, 0x6b3a14, 0x8a6a2a, 0x3c4d55, 0x5a1a1e, 0x9aa38f];
-  const shelfYs = [1.45, 2.05, 2.65];
-  const bottles = new THREE.InstancedMesh(bottleGeo, new THREE.MeshStandardMaterial({ roughness: 0.25, metalness: 0.1, emissive: 0x0a0604 }), shelfYs.length * 26);
-  const dummy = new THREE.Object3D();
-  let n = 0;
-  for (const y of shelfYs) {
-    mesh(box(6.4, 0.05, 0.3), darkWood, 2.2, y - 0.03, -4.38, bar);
-    for (let i = 0; i < 26; i++) {
-      dummy.position.set(-0.9 + i * 0.24 + rand() * 0.05, y, -4.38);
-      const s = 0.8 + rand() * 0.5;
-      dummy.scale.set(s * 0.9, s, s * 0.9);
-      dummy.updateMatrix();
-      bottles.setMatrixAt(n, dummy.matrix);
-      bottles.setColorAt(n++, new THREE.Color(glassColors[Math.floor(rand() * glassColors.length)]));
-    }
+  function newRoom(name, options) {
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020304);
+    const room = { name, scene, glows: [], haze: 0.02, fogDensity: 0.02, fogColor: [0.004, 0.006, 0.01], exposure: 1.2, beam: 0, lamp: null, mirror: false, hide: [], update() {}, ...options };
+    rooms[name] = room;
+    return room;
   }
-  bar.add(bottles);
-  const neon = mesh(
-    new THREE.PlaneGeometry(2.2, 0.5),
-    new THREE.MeshBasicMaterial({
-      transparent: true,
-      map: canvasTexture(512, 116, (g, w, h) => {
-        g.font = "bold 70px Georgia, serif";
-        g.textAlign = "center";
-        g.shadowColor = "#ff3b2f";
-        g.shadowBlur = 18;
-        g.fillStyle = "#ffb0a0";
-        g.fillText("THE LAST LIGHT", w / 2, 82);
-      }),
-    }),
-    2.2, 3.95, -4.5, bar,
-  );
-  const neonLight = new THREE.PointLight(0xff3424, 7, 5, 2);
-  neonLight.position.set(2.2, 3.6, -4);
-  bar.add(neonLight);
-  const pendants = [0.6, 2.2, 3.8].map((x) => {
-    mesh(cyl(0.005, 0.005, 1.6, 4), mat(0x111111), x, 3.7, -3.2, bar);
-    mesh(new THREE.ConeGeometry(0.2, 0.18, 8, 1, true), mat(0x2d3a2d, { side: THREE.DoubleSide }), x, 2.85, -3.2, bar);
-    const light = new THREE.PointLight(0xff9548, 9, 5, 2);
-    light.position.set(x, 2.7, -3.2);
-    bar.add(light);
-    return light;
-  });
-  const barkeep = makeFigure({ seated: false, coat: 0x3f3226, skin: 0xd0aa8c, hair: 0x5a5148, apron: true });
-  barkeep.group.position.set(3.1, 0, -3.95);
-  barkeep.arms[1].shoulder.rotation.x = -0.9;
-  barkeep.arms[1].elbow.rotation.x = -1.4;
-  barkeep.arms[0].shoulder.rotation.x = -0.6;
-  barkeep.arms[0].elbow.rotation.x = -1.6;
-  bar.add(barkeep.group);
-  const glassM = new THREE.MeshStandardMaterial({ color: 0xc8d8d0, transparent: true, opacity: 0.35, roughness: 0.1 });
-  mesh(cyl(0.04, 0.035, 0.1, 8), glassM, 0, -0.3, 0.05, barkeep.arms[1].elbow);
-
-  // Tables and chairs. Closing time: chairs up on the far tables.
-  function chair(parent, x, z, rot, upside = false) {
-    const c = new THREE.Group();
-    mesh(box(0.44, 0.05, 0.42), darkWood, 0, 0.47, 0, c);
-    mesh(box(0.44, 0.5, 0.05), darkWood, 0, 0.74, -0.2, c);
-    for (const [a, b] of [[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]]) mesh(box(0.04, 0.47, 0.04), darkWood, a, 0.235, b, c);
-    c.position.set(x, 0, z);
-    c.rotation.y = rot;
-    if (upside) {
-      c.rotation.x = Math.PI;
-      c.position.y = 1.72;
-    }
-    parent.add(c);
-    return c;
+  function tableLamp(room, at, target, angle, color, power) {
+    const l = new THREE.SpotLight(color, power, 9, angle, 0.55, 1.7);
+    l.position.set(...at);
+    l.target.position.set(...target);
+    l.castShadow = true;
+    l.shadow.mapSize.set(1024, 1024);
+    l.shadow.bias = -0.0008;
+    l.shadow.normalBias = 0.01;
+    l.shadow.camera.near = 0.08;
+    room.scene.add(l, l.target);
+    room.lamp = l;
+    room.lampPower = power;
+    return l;
   }
-  function table(parent, x, z) {
-    mesh(cyl(0.7, 0.7, 0.06, 18), wood, x, 0.75, z, parent);
-    mesh(cyl(0.06, 0.08, 0.72, 8), darkWood, x, 0.37, z, parent);
-    mesh(cyl(0.3, 0.34, 0.04, 10), darkWood, x, 0.02, z, parent);
+  // Every room reflects itself once: bottles, brass and lacquer pick up its real lights.
+  function selfie(room, at) {
+    const rt = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType });
+    const cam = new THREE.CubeCamera(0.1, 40, rt);
+    cam.position.set(...at);
+    room.update(0, 0);
+    const hidden = room.hide.filter((o) => o.visible);
+    hidden.forEach((o) => (o.visible = false));
+    cam.update(renderer, room.scene);
+    hidden.forEach((o) => (o.visible = true));
+    room.scene.environment = pmrem.fromCubemap(rt.texture).texture;
+    rt.dispose();
   }
-  table(bar, 0, 0);
-  chair(bar, 0, -0.85, 0);
-  const writerChair = chair(bar, 0, 0.85, Math.PI);
-  for (const [x, z] of [[-3.6, -1.6], [-3.2, 2.4], [3.4, 2.2]]) {
-    table(bar, x, z);
-    chair(bar, x - 0.3, z, Math.PI / 2, true);
-    chair(bar, x + 0.3, z, -Math.PI / 2, true);
+
+  // ——— Wharf Street, in the rain ———
+  async function buildStreet() {
+    const room = newRoom("street", { haze: 0.05, fogDensity: 0.042, fogColor: [0.006, 0.009, 0.016], exposure: 1.45, mirror: true });
+    const baked = await loadRoom("street", ["lamps", "neon", "win", "moon"], { mirrors: { cobble: { puddles: true, rain: true, bend: 0.16, blur: 5, gain: 2.0 }, pave: { puddles: true, rain: true, bend: 0.12, blur: 5, gain: 1.3 } } });
+    room.baked = baked;
+    room.scene.add(baked.model);
+    const lamps = [[-2.3, 3.62, 7.4], [2.32, 3.62, 13.6]].map((p) => glowLight(room, 0xffa050, p, { power: 9, range: 9, halo: 0.75, core: 0.06 }));
+    const sign = [-1.75, -0.55, 0.45].map((x) => glowLight(room, 0xff2412, [x, 3.9, 0.55], { power: 3.4, range: 9, halo: 0.75, core: 0.22 }));
+    const windows = [[-1.6, 1.8, 0.4], [2.7, 1.8, 0.4], [1.05, 1.7, 0.4]].map((p, i) => glowLight(room, 0xff9040, p, { power: 2.2, range: 5, halo: 0.16, core: 0.5 }));
+    const neonTubes = baked.model.getObjectByName("neon"), deadTubes = baked.model.getObjectByName("neondead");
+    for (const o of [neonTubes, deadTubes]) o.material = new THREE.MeshBasicMaterial({ color: 0x000000 });
+    // Behind the curtain: shelves, a lamp, and somebody in a hat who got here first.
+    const inside = new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, on: { value: 1 }, burn: { value: 0 }, nobody: { value: 0 } },
+      vertexShader: "varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }",
+      fragmentShader: `uniform float time, on, burn, nobody; varying vec3 vW; ${FIRE}
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        float e(vec2 p, vec2 c, vec2 r){ return smoothstep(1.12, 0.9, length((p - c) / r)); }
+        void main(){
+          vec2 p = vW.xy; p.x += (n(vec2(p.x * 14.0, p.y * 5.0 + time * 0.3)) - 0.5) * 0.05; p.y += (n(p * 11.0) - 0.5) * 0.03;
+          vec3 par = normalize(vW - cameraPosition); vec2 q = p + par.xy / max(-par.z, 0.2) * 1.4;
+          float lamp = 0.030 / (0.03 + dot(q - vec2(-2.35, 2.25), q - vec2(-2.35, 2.25))) + 0.022 / (0.03 + dot(q - vec2(2.6, 2.3), q - vec2(2.6, 2.3)));
+          vec3 col = vec3(1.0, 0.44, 0.13) * (0.13 + 0.16 * smoothstep(0.9, 2.7, p.y) + lamp * 0.9);
+          float sh = max(max(e(q, vec2(-1.55, 1.86), vec2(0.115, 0.15)), e(q, vec2(-1.55, 1.97), vec2(0.27, 0.035))), max(e(q, vec2(-1.55, 2.06), vec2(0.125, 0.10)), e(q, vec2(-1.55, 1.28), vec2(0.34, 0.50))));
+          float shelf = step(0.93, fract(q.y * 2.2 + 0.2)) * step(0.0, q.x - 1.6);
+          col *= 1.0 - 0.93 * sh * (1.0 - nobody); col *= 1.0 - 0.6 * shelf;
+          col *= 0.75 + 0.5 * n(p * vec2(9.0, 2.0) + vec2(0.0, time * 0.25));
+          col = mix(col, fire(q + vec2(0.0, -0.6), time) * 1.5, burn);
+          gl_FragColor = vec4(col * on * 1.5, 1.0);
+        }`,
+    });
+    baked.model.traverse((m) => {
+      if (m.isMesh && (m.material.name === "shopglass" || m.material.name === "doorglass")) m.material = inside;
+      if (m.isMesh && m.material.name === "amber") m.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.9, 0.42, 0.13) });
+      if (m.isMesh && m.material.name === "amberdim") m.material = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.28, 0.12, 0.04) });
+    });
+    // The light over the door, and whatever the planks do not cover.
+    mesh(new THREE.PlaneGeometry(1.3, 2.75), inside, 1.05, 1.4, -0.06, room.scene);
+    mesh(box(1.2, 0.07, 0.08), mat(0x0b0807), 1.05, 2.42, 0, room.scene);
+    const sky = mesh(new THREE.SphereGeometry(60, 24, 12), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, vertexShader: "varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }", fragmentShader: "varying vec3 d; void main(){ float y = normalize(d).y; gl_FragColor = vec4(mix(vec3(0.007, 0.006, 0.008), vec3(0.003, 0.004, 0.008), smoothstep(0.0, 0.5, y)), 1.0); }" }), 0, 0, 0, room.scene);
+    sky.renderOrder = -1;
+    const rain = makeRain(2600, 14, 9, 17);
+    rain.position.set(0, 0, 7);
+    room.scene.add(rain);
+    const sparks = makeSparks(260, 7, 7, 1.6);
+    sparks.position.set(0, 1.2, 0.6);
+    sparks.visible = false;
+    room.scene.add(sparks);
+    const blaze = [[-1.7, 2.0, 0.7], [1.6, 2.1, 0.7]].map((p) => glowLight(room, 0xff5a14, p, { power: 16, range: 13, halo: 0.55, core: 0.5 }));
+    let dark = 0;
+    const man = actors.standing;
+    // His face stays dark, whatever is burning.
+    man.head.traverse((m) => m.isMesh && m.material.name === "skin" && (m.material = m.material.clone()).color.setScalar(0.06));
+    room.enter = () => {
+      room.scene.add(man.group);
+      man.group.visible = true;
+      if (shotName === "door") man.group.position.set(-0.62, 0.0, 3.3);
+      else if (shotName === "burning") man.group.position.set(-0.75, 0.0, 4.4);
+      else if (shotName === "away") man.group.position.set(0.05, 0.0, 6.2);
+      else man.group.position.set(0.95, 0.0, 5.6);
+      man.group.rotation.y = shotName === "away" ? 0.15 : Math.PI + 0.12;
+    };
+    room.hide = [rain, sparks];
+    room.update = (t, dt) => {
+      const burning = shotName === "burning";
+      // Gerry turns the sign off behind you.
+      dark += ((mood.signOff ? 1 : 0) - dark) * (1 - Math.exp(-dt * 6));
+      const buzz = (reduced ? 1 : Math.sin(t * 61) > 0.96 - 0.12 * Math.max(0, Math.sin(t * 0.37)) ? 0.45 : 1) * (1 - dark) * (burning ? 0.25 : 1);
+      // Now and then the dead half remembers how.
+      const c = t % 19, gasp = reduced || dark > 0.5 || burning || c > 1.1 ? 0 : Math.sin(c * 47) > 0.2 && Math.sin(c * 13) > -0.3 ? 1 : 0;
+      neonTubes.material.color.setRGB(7 * buzz, 0.85 * buzz, 0.45 * buzz);
+      deadTubes.material.color.setRGB(0.02 + gasp * 5, 0.010 + gasp * 0.6, 0.010 + gasp * 0.3);
+      sign.forEach((g) => (g.level = buzz + gasp * 0.6));
+      lamps.forEach((g, i) => (g.level = reduced ? 1 : 0.94 + 0.06 * Math.sin(t * 11 + i * 4) * Math.sin(t * 5.3)));
+      const flame = burning ? 1 + (reduced ? 0 : 0.22 * Math.sin(t * 9.1) * Math.sin(t * 5.7) + 0.12 * Math.sin(t * 23)) : 0;
+      blaze.forEach((g, i) => (g.level = flame * (i ? 0.9 : 1)));
+      windows.forEach((g) => (g.level = 1 - dark * 0.75));
+      sparks.visible = burning && !reduced;
+      sparks.material.uniforms.time.value = t;
+      inside.uniforms.burn.value = burning ? 1 : 0;
+      inside.uniforms.nobody.value = shotName === "away" ? 1 : 0;
+      inside.uniforms.on.value = 1 - dark * 0.8;
+      baked.set({ lamps: lamps[0].level * 1.0, neon: buzz + gasp * 0.8, win: burning ? 4.5 * flame : 1 - dark * 0.8, moon: 1 });
+      baked.time.value = t;
+      inside.uniforms.time.value = t;
+      rain.material.uniforms.time.value = t;
+      if (shotName === "door" && !reduced) man.group.position.z = Math.max(1.35, man.group.position.z - dt * 0.16);
+      if (shotName === "away" && !reduced) man.group.position.z = Math.min(8.4, man.group.position.z + dt * 0.10);
+    };
+    selfie(room, [0, 1.6, 4.5]);
+    return room;
   }
-  const stranger = makeFigure({ hat: true, skin: 0xb9ab9e });
-  stranger.group.position.set(0, 0, -0.85);
-  bar.add(stranger.group);
-  const writer = makeFigure({ hat: true, skin: 0xb9ab9e });
-  writer.group.position.set(0, 0, 0.85);
-  writer.group.rotation.y = Math.PI;
-  bar.add(writer.group);
-  for (const f of [stranger, writer])
-    for (const a of f.arms) {
-      a.shoulder.rotation.x = -0.45;
-      a.elbow.rotation.x = -1.15;
-      a.shoulder.rotation.z = a.shoulder.position.x > 0 ? 0.25 : -0.25;
-    }
-  const strangerMats = [];
-  stranger.group.traverse((m) => {
-    if (m.isMesh) {
-      m.material = m.material.clone();
-      strangerMats.push(m.material);
-    }
-  });
-  const cigarette = mesh(cyl(0.008, 0.008, 0.09, 5), mat(0xe8e2d0), 0.02, -0.31, 0.05, stranger.arms[1].elbow);
-  cigarette.rotation.x = Math.PI / 2;
-  const ember = mesh(new THREE.SphereGeometry(0.012, 5, 4), new THREE.MeshBasicMaterial({ color: 0xff6a20 }), 0, 0.05, 0, cigarette);
-  const emberLight = new THREE.PointLight(0xff6a2a, 0.5, 1.4, 2);
-  ember.add(emberLight);
-  const standing = makeFigure({ seated: false, hat: true, skin: 0xb9ab9e });
-  standing.group.position.set(-0.8, 0, 0.75);
-  standing.group.rotation.y = Math.PI * 0.7;
-  standing.group.visible = false;
-  bar.add(standing.group);
-  const monster = makeMonster();
-  monster.group.position.set(0.5, 0, 0.9);
-  monster.group.rotation.y = Math.PI * 0.82;
-  monster.group.visible = false;
-  bar.add(monster.group);
-  // Only the outline survives the dark: a thin red light from behind, toward the bar.
-  const rim = new THREE.SpotLight(0xff2a1a, 0, 9, 0.6, 0.5, 1.4);
-  rim.position.set(-1.5, 3.4, 2.8);
-  rim.target = monster.group;
-  bar.add(rim);
-
-  // Table props: two glasses, one ashtray, the journal.
-  const tableTop = 0.78;
-  mesh(cyl(0.045, 0.04, 0.11, 10), glassM, 0.22, tableTop + 0.055, -0.25, bar);
-  mesh(cyl(0.04, 0.036, 0.06, 10), mat(0x8a4a10, { roughness: 0.2 }), 0.22, tableTop + 0.03, -0.25, bar);
-  mesh(cyl(0.045, 0.04, 0.11, 10), glassM, -0.25, tableTop + 0.055, 0.3, bar);
-  mesh(cyl(0.08, 0.07, 0.03, 10), mat(0x3a3f44, { metalness: 0.6, roughness: 0.4 }), -0.25, tableTop + 0.015, -0.2, bar);
-  const barJournal = tag("journal", new THREE.Group());
-  mesh(box(0.26, 0.04, 0.34), mat(0x4a2a18), 0, 0, 0, barJournal);
-  mesh(box(0.24, 0.03, 0.32), mat(0xd8cdb4), 0.01, 0.012, 0, barJournal);
-  barJournal.position.set(0.08, tableTop + 0.02, 0.28);
-  barJournal.rotation.y = 0.3;
-  bar.add(barJournal);
-
-  const lampShade = mesh(new THREE.ConeGeometry(0.32, 0.26, 10, 1, true), mat(0x2b3a2e, { side: THREE.DoubleSide }), 0, 2.45, 0, bar);
-  tag("lamp", lampShade);
-  mesh(cyl(0.006, 0.006, 2.2, 4), mat(0x111111), 0, 3.65, 0, bar);
-  const bulb = mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd6a0 }), 0, 2.34, 0, bar);
-  // The cone is cut to the tabletop: hands, glasses, the journal. Faces sit just above it.
-  const lamp = new THREE.SpotLight(0xffaa66, 60, 9, 0.5, 0.45, 1.7);
-  lamp.position.set(0, 2.35, 0);
-  lamp.target.position.set(0, 0, 0);
-  lamp.castShadow = true;
-  lamp.shadow.mapSize.set(1024, 1024);
-  lamp.shadow.bias = -0.0015;
-  bar.add(lamp, lamp.target);
-
-  // Dust turning in the lamp cone.
-  const dustGeo = new THREE.BufferGeometry();
-  const dustPos = new Float32Array(160 * 3);
-  for (let i = 0; i < 160; i++) {
-    const r = Math.sqrt(rand()) * 0.9, a = rand() * Math.PI * 2;
-    dustPos.set([Math.cos(a) * r, 0.8 + rand() * 1.5, Math.sin(a) * r], i * 3);
+  // ——— Round the side: one door, bolted on the outside ———
+  async function buildAlley() {
+    const room = newRoom("alley", { haze: 0.05, fogDensity: 0.05, fogColor: [0.005, 0.007, 0.013], exposure: 1.5 });
+    const S = room.scene, DX = -0.12;
+    const brick = (rx, ry) => canvasTexture(256, 256, (g, w, h) => {
+      g.fillStyle = "#17120f";
+      g.fillRect(0, 0, w, h);
+      for (let r = 0; r < 16; r++) for (let c = -1; c < 8; c++) {
+        const v = 40 + rand() * 34;
+        g.fillStyle = `rgb(${v * 1.25},${v * 0.82},${v * 0.66})`;
+        g.fillRect(c * 32 + (r % 2) * 16 + 1, r * 16 + 1, 29 + rand(), 13 + rand());
+      }
+      for (let i = 0; i < 900; i++) {
+        g.fillStyle = `rgba(0,0,0,${rand() * 0.35})`;
+        g.fillRect(rand() * w, rand() * h, 1 + rand() * 5, 1 + rand() * 3);
+      }
+    }, [rx, ry]);
+    const wood = canvasTexture(64, 256, (g, w, h) => {
+      g.fillStyle = "#4a3626";
+      g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 320; i++) {
+        g.fillStyle = `rgba(${rand() > 0.6 ? "120,88,60" : "10,6,4"},${rand() * 0.35})`;
+        g.fillRect(rand() * w, rand() * h, 1, 20 + rand() * 90);
+      }
+    });
+    const wall = (w, h, x, y, z, ry = 0) => {
+      const m = mesh(new THREE.PlaneGeometry(w, h), mat(0xffffff, { map: brick(w / 1.6, h / 1.6), roughness: 0.78 }), x, y, z, S);
+      m.rotation.y = ry;
+      return m;
+    };
+    const left = DX - 0.53, right = DX + 0.53;
+    wall(left + 1.9, 5, (left - 1.9) / 2, 2.5, 0);
+    wall(1.9 - right, 5, (right + 1.9) / 2, 2.5, 0);
+    wall(1.06, 2.86, DX, 3.57, 0);
+    wall(7, 5, -1.9, 2.5, 3.5, Math.PI / 2);
+    wall(7, 5, 1.9, 2.5, 3.5, -Math.PI / 2);
+    const timber = mat(0xffffff, { map: wood, roughness: 0.75 }), iron = mat(0x4a4846, { roughness: 0.38, metalness: 0.8 });
+    for (const x of [left, right]) mesh(box(0.10, 2.2, 0.16), timber, x, 1.1, 0.02, S);
+    mesh(box(1.2, 0.12, 0.18), timber, DX, 2.17, 0.02, S);
+    mesh(box(1.2, 0.09, 0.34), mat(0x55504a), DX, 0.045, 0.12, S);
+    const flames = mesh(new THREE.PlaneGeometry(1.1, 2.2), fireMaterial(), DX, 1.1, -0.10, S);
+    for (let i = 0; i < 6; i++) mesh(box(0.142 - (i % 3) * 0.004, 1.99, 0.045), timber, DX - 0.385 + i * 0.154, 1.09, 0.02, S);
+    for (const y of [0.45, 1.72]) mesh(box(0.92, 0.13, 0.03), timber, DX, y, 0.055, S);
+    // The bolt. It sticks: up a little, then across.
+    const bolt = new THREE.Group();
+    const bar = mesh(cyl(0.016, 0.016, 0.44, 12), iron, 0, 0, 0, bolt);
+    bar.rotation.z = Math.PI / 2;
+    const knob = mesh(cyl(0.011, 0.011, 0.09, 8), iron, -0.10, -0.035, 0.025, bolt);
+    knob.rotation.x = 0.7;
+    mesh(new THREE.SphereGeometry(0.02, 10, 8), iron, -0.10, -0.068, 0.055, bolt);
+    S.add(bolt);
+    for (const x of [DX + 0.13, DX + 0.34, right]) mesh(box(0.035, 0.075, 0.05), iron, x, 1.16, 0.095, S);
+    mesh(box(0.34, 0.11, 0.012), iron, DX + 0.23, 1.16, 0.072, S);
+    // Wet ground: what little light there is runs down it toward you.
+    mesh(new THREE.PlaneGeometry(3.8, 7).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({
+      uniforms: { time: { value: 0 }, on: { value: 1 } },
+      vertexShader: "varying vec3 vW; void main(){ vW = (modelMatrix * vec4(position, 1.0)).xyz; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }",
+      fragmentShader: `uniform float time, on; varying vec3 vW; ${FIRE}
+        void main(){ vec2 p = vW.xz; vec2 c = p * vec2(5.0, 6.5); c.x += step(1.0, mod(c.y, 2.0)) * 0.5; vec2 f = fract(c) - 0.5; float stone = smoothstep(0.5, 0.36, max(abs(f.x), abs(f.y))) * (0.6 + 0.4 * fh(floor(c)));
+          vec3 eye = normalize(vW - cameraPosition); float x = p.x + eye.x / max(0.12, -eye.z) * p.y + (fn(p * 9.0) - 0.5) * 0.5;
+          float s = exp(-pow((x + 0.12) / 0.38, 2.0)) * exp(-p.y * 0.55) * (0.35 + 0.9 * fn(vec2(p.x * 26.0, p.y * 5.0 + time * 0.7)));
+          vec3 col = vec3(0.004, 0.005, 0.008) * (0.5 + stone) + vec3(1.0, 0.30, 0.06) * s * 1.5 * on * (0.35 + 0.65 * stone);
+          gl_FragColor = vec4(col, 1.0); }`,
+    }), 0, 0, 3.5, S);
+    const ground = S.children.at(-1).material;
+    S.add(new THREE.HemisphereLight(0x46608f, 0x120c08, 0.35));
+    const moon = glowLight(room, 0x5f86d8, [1.5, 4.4, 2.6], { power: 7, range: 9, halo: 0.10, core: 0.7 });
+    const fires = [[DX, 1.75, 0.60], [DX, 0.40, 0.55]].map((p) => glowLight(room, 0xff6a1c, p, { power: 4.2, range: 7, halo: 0.34, core: 0.35 }));
+    const smokes = [-0.3, 0.05, 0.34].map((x, i) => {
+      const m = mesh(new THREE.PlaneGeometry(1.1, 2.4).translate(0, 1.2, 0), smokeMaterial(), DX + x, 1.95, 0.12 + i * 0.05, S);
+      m.material.uniforms.light.value.set(0.9, 0.42, 0.20);
+      m.renderOrder = 5;
+      return m;
+    });
+    const sparks = makeSparks(60, 1, 3.4, 0.4);
+    sparks.position.set(DX, 1.9, 0.2);
+    S.add(sparks);
+    const rain = makeRain(900, 3.8, 6, 6);
+    rain.position.set(0, 0, 3.2);
+    S.add(rain);
+    const man = actors.standing;
+    room.hide = [rain, sparks, ...smokes];
+    room.enter = () => {
+      S.add(man.group);
+      man.group.visible = shotName === "alley";
+      man.group.position.set(0.72, 0, 1.0);
+      man.group.rotation.y = Math.PI + 0.12;
+    };
+    let lit = 0;
+    room.update = (t, dt, now = performance.now()) => {
+      lit = 0.75 + 0.5 * smooth(0, 45, (now - mood.fireAt) / 1000);
+      const flame = lit * (reduced ? 1 : 1 + 0.18 * Math.sin(t * 9.1) * Math.sin(t * 5.7) + 0.10 * Math.sin(t * 23));
+      fires.forEach((g) => (g.level = flame));
+      moon.level = 1;
+      flames.material.uniforms.time.value = ground.uniforms.time.value = reduced ? 0 : t;
+      ground.uniforms.on.value = flame;
+      flames.material.uniforms.on.value = flame * 2.4;
+      smokes.forEach((m, i) => {
+        m.material.uniforms.time.value = t * 1.6 + i * 7;
+        m.material.uniforms.amount.value = reduced ? 0 : 0.30 * lit;
+      });
+      sparks.visible = !reduced;
+      sparks.material.uniforms.time.value = t;
+      rain.material.uniforms.time.value = t;
+      const k = mood.boltAt ? (reduced ? 9 : (now - mood.boltAt) / 1000) : 0;
+      const up = smooth(0.5, 0.9, k), across = smooth(1.25, 1.55, k);
+      bolt.position.set(DX + 0.36 - across * 0.24, 1.16 + up * 0.012, 0.095);
+      bolt.rotation.x = -up * 0.9;
+    };
+    selfie(room, [0, 1.4, 1.6]);
+    return room;
   }
-  dustGeo.setAttribute("position", new THREE.BufferAttribute(dustPos, 3));
-  const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffd8a8, size: 0.012, transparent: true, opacity: 0.6 }));
-  bar.add(dust);
-
-  // Smoke from his cigarette.
-  const smokeTex = canvasTexture(64, 64, (g) => {
-    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-    grad.addColorStop(0, "rgba(200,200,200,.5)");
-    grad.addColorStop(1, "rgba(200,200,200,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, 64, 64);
-  });
-  const smoke = Array.from({ length: 10 }, (_, i) => {
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0 }));
-    s.userData.age = i / 10;
-    bar.add(s);
-    return s;
-  });
-
   // ——— The study, three nights earlier and the night after ———
   const study = new THREE.Group();
-  study.position.copy(DESK);
-  scene.add(study);
-  const sFloor = mesh(new THREE.PlaneGeometry(6, 6), mat(0xffffff, { map: planks([70, 50, 36]), flatShading: false }), 0, 0, 0, study);
-  sFloor.rotation.x = -Math.PI / 2;
-  const studyWall = mat(0x2a2620);
-  mesh(new THREE.PlaneGeometry(6, 4), studyWall, 0, 2, -2.1, study);
-  const sLeft = mesh(new THREE.PlaneGeometry(6, 4), studyWall, -2.4, 2, 0, study);
-  sLeft.rotation.y = Math.PI / 2;
-  const sWin = mesh(new THREE.PlaneGeometry(1.1, 1.4), rainMat, -2.38, 1.8, -0.4, study);
-  sWin.rotation.y = Math.PI / 2;
-  mesh(box(0.1, 0.08, 1.2), trimM, -2.35, 1.1, -0.4, study);
-  const studyWindow = new THREE.SpotLight(0x506d9c, 14, 8, 0.8, 0.8, 1.6);
-  studyWindow.position.set(-3.6, 2.4, -0.4);
-  studyWindow.target.position.set(0, 0.5, -0.4);
-  study.add(studyWindow, studyWindow.target);
-  mesh(box(1.7, 0.06, 0.85), wood, 0, 0.74, -0.75, study);
-  for (const [a, b] of [[-0.78, -1.1], [0.78, -1.1], [-0.78, -0.4], [0.78, -0.4]]) mesh(box(0.06, 0.72, 0.06), darkWood, a, 0.36, b, study);
-  chair(study, 0, 0.12, Math.PI);
-  const deskWriter = makeFigure({ hat: true, skin: 0xb9ab9e });
-  deskWriter.group.position.set(0, 0, 0.12);
-  deskWriter.group.rotation.y = Math.PI;
-  for (const a of deskWriter.arms) {
-    a.shoulder.rotation.x = -0.6;
-    a.elbow.rotation.x = -1.0;
-  }
-  deskWriter.group.visible = false;
-  study.add(deskWriter.group);
-  // A real machine: glossy body, four rows of round keys, type bars, ribbon spools, a carriage that walks.
-  const typewriter = tag("manuscript", new THREE.Group());
-  const enamel = mat(0x141516, { roughness: 0.32, metalness: 0.25 });
-  const chrome = mat(0xb9b6ad, { roughness: 0.25, metalness: 0.85 });
-  const rubber = mat(0x0b0b0b, { roughness: 0.9 });
-  mesh(box(0.44, 0.03, 0.34), enamel, 0, 0.015, 0, typewriter);
-  mesh(box(0.42, 0.09, 0.17), enamel, 0, 0.075, -0.075, typewriter);
-  const deck = new THREE.Group();
-  deck.position.set(0, 0.06, 0.085);
-  deck.rotation.x = 0.3;
-  typewriter.add(deck);
-  mesh(box(0.42, 0.02, 0.17), enamel, 0, -0.01, 0, deck);
-  mesh(box(0.06, 0.012, 0.018), mat(0x9a7a3a, { metalness: 0.7, roughness: 0.35 }), 0, 0.045, -0.165, typewriter);
-  const keyCap = mat(0xddd3bd, { roughness: 0.5 }), keyStem = mat(0x2a2a2a, { metalness: 0.5 });
-  const keys = [];
-  [11, 11, 10, 9].forEach((count, row) => {
-    for (let i = 0; i < count; i++) {
-      const k = new THREE.Group();
-      mesh(cyl(0.0025, 0.0025, 0.02, 4), keyStem, 0, 0.01, 0, k);
-      mesh(cyl(0.0135, 0.0135, 0.004, 12), chrome, 0, 0.021, 0, k);
-      mesh(cyl(0.0115, 0.0115, 0.006, 12), keyCap, 0, 0.025, 0, k);
-      k.position.set((i - (count - 1) / 2) * 0.031 + (row % 2) * 0.008, 0, -0.06 + row * 0.033);
-      deck.add(k);
-      keys.push(k);
-    }
-  });
-  const spaceBar = new THREE.Group();
-  mesh(box(0.2, 0.008, 0.016), keyCap, 0, 0.02, 0, spaceBar);
-  for (const x of [-0.08, 0.08]) mesh(cyl(0.002, 0.002, 0.02, 4), keyStem, x, 0.01, 0, spaceBar);
-  spaceBar.position.set(0, 0, 0.078);
-  deck.add(spaceBar);
-  // The type basket: a fan of bars under a half-moon opening.
-  const basket = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20, 1, false, -Math.PI / 2, Math.PI), mat(0x050505), 0, 0.122, -0.06, typewriter);
-  basket.rotation.y = Math.PI;
-  const typeBars = [];
-  for (let i = 0; i < 15; i++) {
-    const a = -Math.PI / 2 + ((i + 0.5) / 15) * Math.PI;
-    const bar = mesh(box(0.003, 0.002, 0.075), chrome, Math.sin(a) * 0.05, 0.13, -0.06 + Math.cos(a) * 0.05);
-    bar.rotation.y = a;
-    typewriter.add(bar);
-    typeBars.push(bar);
-  }
-  for (const x of [-0.13, 0.13]) {
-    mesh(cyl(0.036, 0.036, 0.01, 14), chrome, x, 0.125, -0.075, typewriter);
-    mesh(cyl(0.03, 0.03, 0.014, 14), mat(0x5a1410), x, 0.135, -0.075, typewriter);
-  }
-  // The carriage slides left a step for every letter and rings home.
-  const carriage = new THREE.Group();
-  typewriter.add(carriage);
-  mesh(box(0.5, 0.025, 0.05), chrome, 0, 0.145, -0.14, typewriter);
-  const platen = mesh(cyl(0.032, 0.032, 0.46, 16), rubber, 0, 0.19, -0.14, carriage);
-  platen.rotation.z = Math.PI / 2;
-  for (const x of [-0.25, 0.25]) mesh(cyl(0.034, 0.034, 0.03, 14), rubber, x, 0.19, -0.14, carriage).rotation.z = Math.PI / 2;
-  mesh(cyl(0.003, 0.003, 0.42, 6), chrome, 0, 0.215, -0.1, carriage).rotation.z = Math.PI / 2;
-  const lever = mesh(box(0.01, 0.01, 0.1), chrome, -0.22, 0.225, -0.09, carriage);
-  lever.rotation.set(0.35, 0.5, 0);
-  mesh(new THREE.SphereGeometry(0.012, 8, 6), chrome, -0.245, 0.24, -0.045, carriage);
-  const sheet = mesh(box(0.22, 0.3, 0.002), mat(0xe9e2cf), 0, 0.33, -0.165, carriage);
-  sheet.rotation.x = -0.15;
-  typewriter.position.set(-0.17, 0.77, -0.74);
-  study.add(typewriter);
-  const keyPress = new Float32Array(keys.length);
-  let spacePress = 0, strike = 0, strikeBar = 0, carriageX = 0.08, carriageTarget = 0.08;
-  function poseTypewriter(dt) {
-    const k = Math.exp(-dt * 18);
-    keys.forEach((key, i) => {
-      keyPress[i] *= k;
-      key.position.y = -keyPress[i] * 0.008;
+  const type = {};
+  async function buildStudy() {
+    const room = newRoom("study", { haze: 0.028, fogDensity: 0.03, fogColor: [0.006, 0.006, 0.008], exposure: 1.7, beam: 0.05 });
+    const baked = await loadRoom("study", ["desk", "win", "shelf"]);
+    room.baked = baked;
+    room.scene.add(baked.model, study);
+    const chrome = mat(0xb9b6ad, { roughness: 0.22, metalness: 0.95 });
+    const enamel = mat(0x0c0d0e, { roughness: 0.2, metalness: 0.35 });
+    const rubber = mat(0x0b0b0b, { roughness: 0.8 });
+    const pane = paneMaterial([0.10, 0.15, 0.27]);
+    const glass = mesh(new THREE.PlaneGeometry(1.15, 1.5), pane, -2.52, 1.7, -0.35, room.scene);
+    glass.rotation.y = Math.PI / 2;
+    tableLamp(room, [-0.57, 1.11, -0.9], [0.05, 0.77, -0.6], 1.02, 0xffb070, 9.5);
+    const lampGlow = glowLight(room, 0xffa860, [-0.58, 1.10, -0.91], { power: 0.25, range: 2.4, halo: 0.16, core: 0.05 });
+    const win = glowLight(room, 0x5f86d8, [-2.2, 1.9, -0.35], { power: 3.2, range: 6, halo: 0.35, core: 0.5 });
+    const shelfGlow = glowLight(room, 0xffa060, [0.35, 2.5, -0.9], { power: 2.6, range: 5, halo: 0.10, core: 0.4 });
+    const bulb = mesh(new THREE.SphereGeometry(0.028, 10, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(9, 5.4, 2.6) }), -0.585, 1.135, -0.925, room.scene);
+    bulb.castShadow = false;
+    const man = actors.desk;
+    man.group.position.set(0.0, 0, 0.13);
+    man.group.rotation.y = Math.PI;
+    man.group.visible = false;
+    room.scene.add(man.group);
+    // A real machine: glossy body, four rows of round keys, type bars, ribbon spools, a carriage that walks.
+    const typewriter = tag("manuscript", new THREE.Group());
+    mesh(box(0.44, 0.03, 0.34), enamel, 0, 0.015, 0, typewriter);
+    mesh(box(0.42, 0.09, 0.17), enamel, 0, 0.075, -0.075, typewriter);
+    const deck = new THREE.Group();
+    deck.position.set(0, 0.06, 0.085);
+    deck.rotation.x = 0.3;
+    typewriter.add(deck);
+    mesh(box(0.42, 0.02, 0.17), enamel, 0, -0.01, 0, deck);
+    mesh(box(0.06, 0.012, 0.018), mat(0x9a7a3a, { metalness: 0.7, roughness: 0.35 }), 0, 0.045, -0.165, typewriter);
+    const keyCap = mat(0xddd3bd, { roughness: 0.5 }), keyStem = mat(0x2a2a2a, { metalness: 0.5 });
+    const keys = [];
+    [11, 11, 10, 9].forEach((count, row) => {
+      for (let i = 0; i < count; i++) {
+        const k = new THREE.Group();
+        mesh(cyl(0.0025, 0.0025, 0.02, 4), keyStem, 0, 0.01, 0, k);
+        mesh(cyl(0.0135, 0.0135, 0.004, 12), chrome, 0, 0.021, 0, k);
+        mesh(cyl(0.0115, 0.0115, 0.006, 12), keyCap, 0, 0.025, 0, k);
+        k.position.set((i - (count - 1) / 2) * 0.031 + (row % 2) * 0.008, 0, -0.06 + row * 0.033);
+        deck.add(k);
+        keys.push(k);
+      }
     });
-    spacePress *= k;
-    spaceBar.position.y = -spacePress * 0.006;
-    strike *= Math.exp(-dt * 14);
-    typeBars.forEach((b, i) => (b.rotation.x = i === strikeBar ? -strike * 1.1 : 0));
-    carriageX += (carriageTarget - carriageX) * (1 - Math.exp(-dt * (carriageTarget > carriageX ? 9 : 30)));
-    carriage.position.x = carriageX;
-    const tap = Math.max(...keyPress, spacePress);
-    deskWriter.arms.forEach((a, i) => (a.elbow.rotation.x = -1.0 - (i ? tap : keyPress[3]) * 0.12));
+    const spaceBar = new THREE.Group();
+    mesh(box(0.2, 0.008, 0.016), keyCap, 0, 0.02, 0, spaceBar);
+    for (const x of [-0.08, 0.08]) mesh(cyl(0.002, 0.002, 0.02, 4), keyStem, x, 0.01, 0, spaceBar);
+    spaceBar.position.set(0, 0, 0.078);
+    deck.add(spaceBar);
+    // The type basket: a fan of bars under a half-moon opening.
+    const basket = mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.012, 20, 1, false, -Math.PI / 2, Math.PI), mat(0x050505), 0, 0.122, -0.06, typewriter);
+    basket.rotation.y = Math.PI;
+    const typeBars = [];
+    for (let i = 0; i < 15; i++) {
+      const a = -Math.PI / 2 + ((i + 0.5) / 15) * Math.PI;
+      const bar = mesh(box(0.003, 0.002, 0.075), chrome, Math.sin(a) * 0.05, 0.13, -0.06 + Math.cos(a) * 0.05);
+      bar.rotation.y = a;
+      typewriter.add(bar);
+      typeBars.push(bar);
+    }
+    for (const x of [-0.13, 0.13]) {
+      mesh(cyl(0.036, 0.036, 0.01, 14), chrome, x, 0.125, -0.075, typewriter);
+      mesh(cyl(0.03, 0.03, 0.014, 14), mat(0x5a1410), x, 0.135, -0.075, typewriter);
+    }
+    // The carriage slides left a step for every letter and rings home.
+    const carriage = new THREE.Group();
+    typewriter.add(carriage);
+    mesh(box(0.5, 0.025, 0.05), chrome, 0, 0.145, -0.14, typewriter);
+    const platen = mesh(cyl(0.032, 0.032, 0.46, 16), rubber, 0, 0.19, -0.14, carriage);
+    platen.rotation.z = Math.PI / 2;
+    for (const x of [-0.25, 0.25]) mesh(cyl(0.034, 0.034, 0.03, 14), rubber, x, 0.19, -0.14, carriage).rotation.z = Math.PI / 2;
+    mesh(cyl(0.003, 0.003, 0.42, 6), chrome, 0, 0.215, -0.1, carriage).rotation.z = Math.PI / 2;
+    const lever = mesh(box(0.01, 0.01, 0.1), chrome, -0.22, 0.225, -0.09, carriage);
+    lever.rotation.set(0.35, 0.5, 0);
+    mesh(new THREE.SphereGeometry(0.012, 8, 6), chrome, -0.245, 0.24, -0.045, carriage);
+    const sheet = mesh(box(0.22, 0.3, 0.002), mat(0xe9e2cf), 0, 0.33, -0.165, carriage);
+    sheet.rotation.x = -0.15;
+    typewriter.position.set(-0.17, 0.772, -0.76);
+    study.add(typewriter);
+    const keyPress = new Float32Array(keys.length);
+    let spacePress = 0, strike = 0, strikeBar = 0, carriageX = 0.08, carriageTarget = 0.08;
+    function poseTypewriter(dt) {
+      const k = Math.exp(-dt * 18);
+      keys.forEach((key, i) => {
+        keyPress[i] *= k;
+        key.position.y = -keyPress[i] * 0.008;
+      });
+      spacePress *= k;
+      spaceBar.position.y = -spacePress * 0.006;
+      strike *= Math.exp(-dt * 14);
+      typeBars.forEach((b, i) => (b.rotation.x = i === strikeBar ? -strike * 1.1 : 0));
+      carriageX += (carriageTarget - carriageX) * (1 - Math.exp(-dt * (carriageTarget > carriageX ? 9 : 30)));
+      carriage.position.x = carriageX;
+      const tap = Math.max(...keyPress, spacePress);
+      actors.desk.group.position.y = -tap * 0.003;
+    }
+
+    // The parcel opens slowly: the string gives, the lid comes off, the diary is lifted out and set down
+    // beside the box. The letter stays tucked between its pages, so nothing collides.
+    const parcel = new THREE.Group();
+    const kraft = mat(0xffffff, { map: paperTexture("150,112,72", 7), roughness: 0.9 }), twine = mat(0xc9b88e, { roughness: 1 });
+    const parcelBox = tag("parcel", new THREE.Group());
+    mesh(box(0.36, 0.11, 0.28), kraft, 0, 0.055, 0, parcelBox);
+    mesh(box(0.34, 0.002, 0.26), mat(0x3a2c1e), 0, 0.111, 0, parcelBox);
+    const lid = tag("parcel", new THREE.Group());
+    mesh(box(0.375, 0.035, 0.295), kraft, 0, 0, 0, lid);
+    const strings = [mesh(box(0.38, 0.14, 0.012), twine, 0, -0.045, 0), mesh(box(0.012, 0.14, 0.3), twine, 0, -0.045, 0)];
+    for (const st of strings) lid.add(st);
+    mesh(box(0.05, 0.02, 0.05), twine, 0, 0.02, 0, lid);
+    const diary = tag("journal", new THREE.Group());
+    mesh(box(0.22, 0.04, 0.3), mat(0x2c1509, { roughness: 0.5 }), 0, 0, 0, diary);
+    mesh(box(0.2, 0.032, 0.285), mat(0xffffff, { map: paperTexture("170,150,112", 3) }), 0.012, 0, 0, diary);
+    const letter = tag("letter", mesh(box(0.15, 0.004, 0.2), mat(0xffffff, { map: paperTexture("226,214,186", 1) })));
+    letter.position.set(0.01, 0.003, -0.07);
+    letter.rotation.y = 0.14;
+    diary.add(letter);
+    parcel.add(parcelBox, lid, diary);
+    parcel.position.set(0.3, 0.77, -0.64);
+    study.add(parcel);
+    let parcelOpenedAt = null;
+    function poseParcel(now) {
+      const t = parcelOpenedAt === null ? 0 : reduced ? 9 : (now - parcelOpenedAt) / 1000;
+      // String: a tug, then it slackens and falls away.
+      const snap = smooth(0.4, 1.0, t);
+      strings.forEach((st, i) => {
+        st.scale.set(1 + Math.sin(Math.min(t, 0.4) * 30) * 0.02, 1, 1);
+        st.position.y = -0.045 - snap * 0.03;
+        st.rotation.z = i ? 0 : snap * 0.5;
+        st.rotation.x = i ? snap * 0.5 : 0;
+        st.visible = snap < 1;
+      });
+      // Lid: up, tipped back, set down behind the box.
+      const rise = smooth(0.9, 1.9, t), away = smooth(1.6, 2.9, t);
+      lid.position.set(-away * 0.04, 0.128 + rise * 0.22 - away * 0.33, -away * 0.3);
+      lid.rotation.set(-rise * 0.5 + away * 0.5, -away * 0.2, 0);
+      // Diary: lifted straight up once the lid is clear, then carried to the right and laid down.
+      const up = smooth(2.8, 3.8, t), across = smooth(3.7, 5.0, t);
+      diary.position.set(across * 0.31, 0.06 + up * 0.2 - across * 0.24 + Math.sin(across * Math.PI) * 0.04, across * 0.03);
+      diary.rotation.set(0, across * 0.18, Math.sin(up * Math.PI) * 0.06 - Math.sin(across * Math.PI) * 0.1);
+      diary.visible = t > 0;
+    }
+    study.traverse((m) => m.isMesh && (m.castShadow = m.receiveShadow = true));
+    type.openParcel = (open) => (parcelOpenedAt = open ? performance.now() : null);
+    type.key = (ch) => {
+      if (ch === " ") spacePress = 1;
+      else {
+        keyPress[Math.floor(rand() * keys.length)] = 1;
+        strikeBar = Math.floor(rand() * typeBars.length);
+        strike = 1;
+      }
+      carriageTarget = Math.max(-0.11, carriageTarget - 0.0026);
+    };
+    type.home = () => (carriageTarget = 0.08);
+
+    room.lampGlow = lampGlow;
+    room.update = (t, dt, now = performance.now()) => {
+      const flick = reduced ? 0 : lampFlicker(now) * 0.5;
+      const on = 1 - flick * 0.85;
+      room.lamp.intensity = room.lampPower * on;
+      lampGlow.level = on;
+      bulb.material.color.setRGB(9 * on, 5.4 * on, 2.6 * on);
+      shelfGlow.level = shotName === "shelf" ? 1.9 : 0.55;
+      baked.set({ desk: on * 1.3, win: 1.5, shelf: (shelfNow += (shelfGlow.level - shelfNow) * (1 - Math.exp(-dt * 0.8))) });
+      pane.uniforms.time.value = reduced ? 0 : t;
+      poseParcel(now);
+      poseTypewriter(dt);
+      man.look(0.10 + Math.sin(t * 0.5) * 0.02, Math.sin(t * 0.23) * 0.05);
+    };
+    selfie(room, [0.1, 1.5, 0.6]);
+    return room;
   }
-  // The parcel opens slowly: the string gives, the lid comes off, the diary is lifted out and set down
-  // beside the box. The letter stays tucked between its pages, so nothing collides.
-  const parcel = new THREE.Group();
-  const kraft = mat(0x9b7b55), twine = mat(0xd9ccb0);
-  const parcelBox = tag("parcel", new THREE.Group());
-  mesh(box(0.36, 0.11, 0.28), kraft, 0, 0.055, 0, parcelBox);
-  mesh(box(0.34, 0.002, 0.26), mat(0x3a2c1e), 0, 0.111, 0, parcelBox);
-  const lid = tag("parcel", new THREE.Group());
-  mesh(box(0.375, 0.035, 0.295), kraft, 0, 0, 0, lid);
-  const strings = [mesh(box(0.38, 0.14, 0.012), twine, 0, -0.045, 0), mesh(box(0.012, 0.14, 0.3), twine, 0, -0.045, 0)];
-  for (const st of strings) lid.add(st);
-  mesh(box(0.05, 0.02, 0.05), twine, 0, 0.02, 0, lid);
-  const diary = tag("journal", new THREE.Group());
-  mesh(box(0.22, 0.04, 0.3), mat(0x4a2a18), 0, 0, 0, diary);
-  mesh(box(0.2, 0.032, 0.285), mat(0xc9bc9c), 0.012, 0, 0, diary);
-  const letter = tag("letter", mesh(box(0.15, 0.004, 0.2), mat(0xeee6d2)));
-  letter.position.set(0.01, 0.003, -0.07);
-  letter.rotation.y = 0.14;
-  diary.add(letter);
-  parcel.add(parcelBox, lid, diary);
-  parcel.position.set(0.3, 0.77, -0.64);
-  study.add(parcel);
-  const smooth = (a, b, x) => THREE.MathUtils.smoothstep(x, a, b);
-  let parcelOpenedAt = null;
-  function poseParcel(now) {
-    const t = parcelOpenedAt === null ? 0 : reduced ? 9 : (now - parcelOpenedAt) / 1000;
-    // String: a tug, then it slackens and falls away.
-    const snap = smooth(0.4, 1.0, t);
-    strings.forEach((st, i) => {
-      st.scale.set(1 + Math.sin(Math.min(t, 0.4) * 30) * 0.02, 1, 1);
-      st.position.y = -0.045 - snap * 0.03;
-      st.rotation.z = i ? 0 : snap * 0.5;
-      st.rotation.x = i ? snap * 0.5 : 0;
-      st.visible = snap < 1;
+  let shelfNow = 0.55;
+  // ——— The Last Light ———
+  async function buildBar() {
+    const room = newRoom("bar", { haze: 0.022, fogDensity: 0.03, fogColor: [0.002, 0.003, 0.005], exposure: 1.75, beam: 0.10, mirror: true });
+    const baked = await loadRoom("bar", ["lamp", "pend", "neon", "win"], { mirrors: { floor: { bend: 0.10, blur: 6, gain: 1.5 }, bartop: { bend: 0.0, blur: 5, gain: 0.0 } } });
+    room.baked = baked;
+    const S = room.scene;
+    S.add(baked.model);
+    const lampMesh = tag("lamp", baked.model.getObjectByName("lamp"));
+    // The shade hangs from a hook in the beam, so it swings from there.
+    const hook = new THREE.Group();
+    hook.position.set(0, 3.5, 0);
+    S.add(hook);
+    hook.attach(lampMesh);
+    const bulb = mesh(new THREE.SphereGeometry(0.05, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, -1.13, 0, hook);
+    const LAMP_Y = 2.31;
+    tableLamp(room, [0, LAMP_Y, 0], [0, 0, 0], 0.56, 0xffa864, 19);
+    const tubes = baked.model.getObjectByName("neon");
+    tubes.material = new THREE.MeshBasicMaterial({ color: 0xff2010 });
+    const bulbs = [];
+    baked.model.traverse((m) => m.isMesh && m.material.name === "bulb" && bulbs.push(m));
+    for (const x of [0.5, 2.3, 4.1]) glowLight(room, 0xffa050, [x, 2.40, -2.75], { power: 5.5, range: 6, halo: 0.26, core: 0.05 });
+    const neon = [1.3, 3.2].map((x) => glowLight(room, 0xff2210, [x, 2.78, -3.95], { power: 3.2, range: 6, halo: 0.30, core: 0.25 }));
+    for (const z of [-1.8, 1.5]) glowLight(room, 0x5f86d8, [-6.1, 2.1, z], { power: 7, range: 8, halo: 0.55, core: 0.7 });
+    const lampGlow = glowLight(room, 0xffb070, [0, LAMP_Y - 0.02, 0], { power: 0.6, range: 3, halo: 0.40, core: 0.06 });
+    glowLight(room, 0xff3018, [6.7, 1.7, 3.7], { power: 1.2, range: 4, halo: 0.35, core: 0.4 });
+    const pane = paneMaterial([0.10, 0.15, 0.27]);
+    for (const z of [-1.8, 1.5]) {
+      const p = mesh(new THREE.PlaneGeometry(1.5, 1.9), pane, -6.74, 1.95, z, S);
+      p.rotation.y = Math.PI / 2;
+    }
+    const doorPane = paneMaterial([0.30, 0.05, 0.035]);
+    const dp = mesh(new THREE.PlaneGeometry(0.9, 1.2), doorPane, 6.95, 1.6, 3.7, S);
+    dp.rotation.y = -Math.PI / 2;
+
+    // The old glass behind the bottles. It shows the room as it is.
+    const lookingGlass = mesh(new THREE.PlaneGeometry(6.1, 1.9), new THREE.ShaderMaterial({
+      uniforms: { gain: { value: 1 }, tGlass: { value: null }, res: { value: new THREE.Vector2() } },
+      vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+      fragmentShader: `uniform sampler2D tGlass; uniform vec2 res; uniform float gain; varying vec2 vUv;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y); }
+        void main(){
+          vec2 sp = gl_FragCoord.xy / res; sp.x = 1.0 - sp.x;
+          vec2 q = vUv * vec2(32.0, 10.0);
+          sp += (vec2(n(q * 0.5), n(q * 0.5 + 9.0)) - 0.5) * 0.006;
+          float rot = smoothstep(0.52, 0.80, n(q) * 0.6 + n(q * 4.3) * 0.4), edge = smoothstep(0.0, 0.10, vUv.y) * smoothstep(1.0, 0.92, vUv.y);
+          vec3 c = textureLod(tGlass, sp, 0.6 + rot * 2.5).rgb * vec3(0.80, 0.86, 0.78) * gain;
+          gl_FragColor = vec4(c * mix(1.0, 0.25, rot) * mix(0.35, 1.0, edge) + vec3(0.004, 0.005, 0.004), 1.0);
+        }`,
+    }), 2.3, 1.95, -4.515, S);
+    lookingGlass.visible = false;
+    // The beam in the air is drawn after the room, so the glass needs its own.
+    const glassBeam = mesh(new THREE.ConeGeometry(1.25, 2.2, 40, 1, true).translate(0, -1.1, 0), new THREE.ShaderMaterial({
+      uniforms: { on: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+      vertexShader: "varying vec3 vN, vP; void main(){ vN = normalMatrix * normal; vec4 p = modelViewMatrix * vec4(position, 1.0); vP = p.xyz; gl_Position = projectionMatrix * p; }",
+      fragmentShader: "uniform float on; varying vec3 vN, vP; void main(){ float f = pow(abs(dot(normalize(vN), normalize(vP))), 2.2); gl_FragColor = vec4(vec3(1.0, 0.52, 0.22) * f * 0.016 * on, 1.0); }",
+    }), 0, LAMP_Y, 0, S);
+    glassBeam.visible = false;
+    // The people.
+    const { stranger, writer, barkeep } = actors;
+    stranger.group.position.set(0, 0, -0.93);
+    writer.group.position.set(0.02, 0, 0.95);
+    writer.group.rotation.y = Math.PI + 0.06;
+    barkeep.group.position.set(2.95, 0, -3.62);
+    barkeep.group.rotation.y = -0.35;
+    for (const a of [stranger, writer, barkeep]) S.add(a.group);
+    // Under the brim the lamp never lands; what little leaks in is taken back here.
+    for (const a of [stranger, writer]) a.head.traverse((m) => m.isMesh && m.material.name === "skin" && (m.material = m.material.clone()).color.setScalar(0.10));
+    for (const a of [stranger, writer]) a.materials.filter((m) => m.name === "skin").forEach((m) => m.color.setScalar(0.42));
+    // What Gerry is drying, and what he is drying it with.
+    const tumbler = new THREE.Group();
+    mesh(cyl(0.034, 0.029, 0.10, 18, true), new THREE.MeshStandardMaterial({ color: 0xcfdadd, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0, tumbler);
+    mesh(cyl(0.029, 0.029, 0.012, 18), new THREE.MeshStandardMaterial({ color: 0xcfdadd, roughness: 0.08, transparent: true, opacity: 0.6 }), 0, -0.046, 0, tumbler);
+    const cloth = mesh(new THREE.SphereGeometry(0.046, 14, 10), mat(0x59616b, { roughness: 1 }), 0.03, -0.03, 0.015, tumbler);
+    cloth.scale.set(0.8, 0.8, 0.7);
+    mesh(cyl(0.03, 0.055, 0.13, 9, true), mat(0x59616b, { roughness: 1, side: THREE.DoubleSide }), 0.04, -0.10, 0.015, tumbler).scale.z = 0.35;
+    S.add(tumbler);
+    const cig = new THREE.Group();
+    mesh(cyl(0.0042, 0.0042, 0.075, 8), mat(0xd8d0bc), 0, 0, 0, cig).rotation.x = Math.PI / 2;
+    const ember = mesh(new THREE.SphereGeometry(0.0062, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff6a20 }), 0, 0, 0.039, cig);
+    S.add(cig);
+    const emberGlow = glowLight(room, 0xff6a2a, [0, 1, 0], { power: 0.05, range: 1.2, halo: 0.02, core: 0.02 });
+    const eyes = [-1, 1].map((s) => {
+      const e = mesh(new THREE.SphereGeometry(0.0062, 6, 5), new THREE.MeshBasicMaterial({ color: 0 }), 0, 0, 0, S);
+      e.userData.side = s;
+      e.castShadow = false;
+      return e;
     });
-    // Lid: up, tipped back, set down behind the box.
-    const rise = smooth(0.9, 1.9, t), away = smooth(1.6, 2.9, t);
-    lid.position.set(-away * 0.04, 0.128 + rise * 0.22 - away * 0.33, -away * 0.3);
-    lid.rotation.set(-rise * 0.5 + away * 0.5, -away * 0.2, 0);
-    // Diary: lifted straight up once the lid is clear, then carried to the right and laid down.
-    const up = smooth(2.8, 3.8, t), across = smooth(3.7, 5.0, t);
-    diary.position.set(across * 0.31, 0.06 + up * 0.2 - across * 0.24 + Math.sin(across * Math.PI) * 0.04, across * 0.03);
-    diary.rotation.set(0, across * 0.18, Math.sin(up * Math.PI) * 0.06 - Math.sin(across * Math.PI) * 0.1);
-    diary.visible = t > 0;
-  }
-  const deskLamp = new THREE.Group();
-  mesh(cyl(0.08, 0.1, 0.03, 10), mat(0x2b2b20, { metalness: 0.6 }), 0, 0.015, 0, deskLamp);
-  mesh(cyl(0.012, 0.012, 0.45, 5), mat(0x2b2b20, { metalness: 0.6 }), 0, 0.24, 0, deskLamp);
-  mesh(new THREE.ConeGeometry(0.13, 0.16, 10, 1, true), mat(0x274a2e, { side: THREE.DoubleSide }), 0.06, 0.48, 0.05, deskLamp).rotation.z = 0.3;
-  deskLamp.position.set(-0.62, 0.77, -0.95);
-  study.add(deskLamp);
-  const deskLight = new THREE.SpotLight(0xffb070, 22, 6, 0.9, 0.7, 1.7);
-  deskLight.position.set(-0.55, 1.22, -0.88);
-  deskLight.target.position.set(0.1, 0.77, -0.55);
-  deskLight.castShadow = true;
-  deskLight.shadow.mapSize.set(1024, 1024);
-  deskLight.shadow.bias = -0.0015;
-  study.add(deskLight, deskLight.target);
-  // Three hundred and eleven biographies.
-  const books = new THREE.InstancedMesh(box(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9 }), 311);
-  const spineColors = [0x3a1612, 0x1f2a22, 0x2a2018, 0x141820, 0x4a3a22, 0x2e1a2a];
-  let b = 0;
-  for (let row = 0; row < 5 && b < 311; row++) {
-    const y = 1.2 + row * 0.42;
-    mesh(box(3.8, 0.03, 0.26), darkWood, 0, y - 0.02, -1.95, study);
-    let x = -1.85;
-    while (x < 1.85 && b < 311) {
-      const w = 0.025 + rand() * 0.035, h = 0.26 + rand() * 0.1;
-      dummy.position.set(x + w / 2, y + h / 2, -1.95);
-      dummy.scale.set(w, h, 0.2);
-      dummy.rotation.set(0, 0, 0);
-      dummy.updateMatrix();
-      books.setMatrixAt(b, dummy.matrix);
-      books.setColorAt(b++, new THREE.Color(spineColors[Math.floor(rand() * spineColors.length)]));
-      x += w + 0.003;
+    const smoke = mesh(new THREE.PlaneGeometry(0.62, 1.15, 1, 1).translate(0, 0.575, 0), smokeMaterial(), 0, 0, 0, S);
+    smoke.renderOrder = 5;
+    // The diary, open on the table between them.
+    const barDiary = tag("journal", new THREE.Group());
+    mesh(box(0.30, 0.014, 0.21), mat(0x2c1509, { roughness: 0.55 }), 0, 0.007, 0, barDiary);
+    const leaf = mat(0x8c8c8c, { map: paperTexture("186,166,124", 4), roughness: 0.95 });
+    for (const s of [-1, 1]) {
+      const g = new THREE.PlaneGeometry(0.142, 0.198, 10, 1);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const u = (p.getX(i) / 0.142 + 0.5) * (s > 0 ? 1 : -1) + (s > 0 ? 0 : 1);
+        p.setZ(i, 0.022 * Math.sin(Math.min(1, u * 1.25) * Math.PI) * 0.75 + 0.004);
+      }
+      g.computeVertexNormals();
+      const pg = mesh(g, leaf, s * 0.0715, 0.013, 0, barDiary);
+      pg.rotation.x = -Math.PI / 2;
     }
-  }
-  study.add(books);
-  const shelfLight = new THREE.PointLight(0xffa060, 4, 4, 2);
-  shelfLight.position.set(0.4, 2.6, -1.2);
-  study.add(shelfLight);
+    barDiary.position.set(0.04, 0.772, 0.36);
+    barDiary.rotation.y = 0.16;
+    S.add(barDiary);
 
-  scene.traverse((m) => {
-    if (m.isMesh && m.material !== rainMat && m !== neon && m !== bulb && m.material !== glassM) {
-      m.castShadow = true;
-      m.receiveShadow = true;
+    const dustGeo = new THREE.BufferGeometry(), DUST = 220, dp0 = new Float32Array(DUST * 3);
+    for (let i = 0; i < DUST; i++) {
+      const r = Math.sqrt(rand()) * 0.95, a = rand() * 7;
+      dp0.set([Math.cos(a) * r, 0.8 + rand() * 1.5, Math.sin(a) * r], i * 3);
     }
-  });
+    dustGeo.setAttribute("position", new THREE.BufferAttribute(dp0, 3));
+    const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color: 0xffc890, size: 0.006, transparent: true, opacity: 0.55, depthWrite: false }));
+    S.add(dust);
 
-  // ——— Rendering: low-res scene → painted → screen ———
-  const sceneRT = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
-  const paintRT = new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType });
-  const quadGeo = new THREE.BufferGeometry();
-  quadGeo.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
-  quadGeo.setAttribute("uv", new THREE.Float32BufferAttribute([0, 0, 2, 0, 0, 2], 2));
-  const paint = new THREE.ShaderMaterial({
-    uniforms: { tScene: { value: sceneRT.texture }, texel: { value: new THREE.Vector2() }, time: { value: 0 }, hunger: { value: 0 }, night: { value: 0 }, glitch: { value: 0 } },
-    vertexShader: paintVert,
-    fragmentShader: paintFrag,
-  });
-  const screen = new THREE.ShaderMaterial({
-    uniforms: { tPaint: { value: paintRT.texture }, resolution: { value: new THREE.Vector2() }, time: { value: 0 }, hunger: { value: 0 }, beat: { value: 0 }, fade: { value: 1 }, night: { value: 0 } },
-    vertexShader: paintVert,
-    fragmentShader: screenFrag,
-  });
-  const postScene = new THREE.Scene();
-  const quad = new THREE.Mesh(quadGeo, paint);
-  quad.frustumCulled = false;
-  postScene.add(quad);
-  const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), look = new THREE.Vector3();
+    let drag = 0, wipe = 0;
+    room.hide = [smoke, dust, lookingGlass, ...eyes];
+    room.enter = () => {
+      S.add(actors.standing.group);
+      if (mood.phase === "none") actors.standing.group.visible = false;
+    };
+    // He is not in it.
+    room.glass = () => {
+      glassBeam.visible = true;
+      glass.render(S, camera, [stranger.group, cig, smoke, dust, lookingGlass, ...eyes]);
+      glassBeam.visible = false;
+      lookingGlass.material.uniforms.gain.value = shot.glass;
+      lookingGlass.material.uniforms.tGlass.value = glass.texture;
+      lookingGlass.material.uniforms.res.value.set(post.sceneRT.width, post.sceneRT.height);
+    };
+    room.showGlass = (on) => (lookingGlass.visible = on);
+    room.update = (t, dt, now = performance.now()) => {
+      const flick = reduced ? 0 : Math.max(lampFlicker(now * (1 + mood.unease * 0.25)), now - tappedAt < 1200 ? lampFlicker(now - tappedAt + 17000) : 0);
+      const lampOn = 1 - flick * 0.88;
+      // After he is gone the lamp keeps swinging a little, as if someone had brushed it.
+      const swing = reduced ? 0 : 0.012 + 0.10 * Math.exp(-(now - mood.swingAt) / 5200) * (mood.swingAt ? 1 : 0);
+      hook.rotation.set(Math.sin(t * 1.9) * swing, 0, Math.cos(t * 1.63) * swing * 0.8);
+      tmp.set(0, LAMP_Y - 3.5, 0).applyEuler(hook.rotation);
+      room.lamp.position.set(tmp.x, 3.5 + tmp.y, tmp.z);
+      room.lamp.target.position.set(tmp.x * 3, 0, tmp.z * 3);
+      room.lamp.intensity = room.lampPower * lampOn;
+      room.lampOn = lampOn;
+      lampGlow.light.position.copy(room.lamp.position);
+      lampGlow.level = lampOn;
+      bulb.material.color.setRGB(9 * lampOn, 5.6 * lampOn, 2.8 * lampOn);
+      const buzz = (reduced ? 1 : Math.sin(t * 37) > 0.975 - mood.unease * 0.02 ? 0.35 : 1);
+      neon.forEach((g) => (g.level = buzz));
+      tubes.material.color.setRGB(5.5 * buzz + 0.02, 0.62 * buzz, 0.34 * buzz);
+      pane.uniforms.time.value = doorPane.uniforms.time.value = reduced ? 0 : t;
+      bulbs.forEach((b) => (b.material.emissiveIntensity = 7));
+      baked.set({ lamp: lampOn * 1.5, pend: 1.15, neon: buzz * 1.25, win: 1.15 });
+      baked.reflectOn.value = (1 + buzz) / 2;
+      S.environmentIntensity = 0.55;
 
-  let inset = 0;
+      // The stranger: fades in, smokes, and is not always there.
+      mood.presence = Math.min(1, mood.presence + dt / 2.4);
+      const vanishing = now < mood.vanishUntil;
+      const gone = mood.strangerGone || (vanishing && (reduced || Math.sin(now * 0.09) > -0.2));
+      const here = !gone && mood.presence > 0;
+      stranger.group.visible = here;
+      for (const m of stranger.materials) {
+        m.transparent = mood.presence < 1;
+        m.opacity = mood.presence;
+      }
+      const puff = reduced ? 0 : smokingFrame(now % 27000);
+      const want = puff >= 1 && puff <= 5 ? 1 : 0;
+      drag += (want - drag) * (1 - Math.exp(-dt * 3.2));
+      const p = clamp(smooth(0.03, 0.97, drag), 0, 1) * 4;
+      stranger.pose(p);
+      const breath = Math.sin(t * 1.05) * 0.006;
+      // He watches you. When you are not the one looking, he watches the barkeep.
+      const stare = shotName === "keeper" || shotName === "mirror" ? 0.5 : Math.sin(t * 0.17) * 0.06;
+      stranger.look(0.05 + breath * 2 - mood.lean * 0.10, stare, Math.sin(t * 0.11) * 0.03 + mood.tilt);
+      stranger.group.scale.y = 1 + breath * 0.5;
+      cig.visible = here;
+      stranger.group.updateWorldMatrix(true, true);
+      stranger.handAt(p, tmp).applyMatrix4(stranger.group.matrixWorld);
+      stranger.knuckleAt(p, tmp2).applyMatrix4(stranger.group.matrixWorld);
+      cig.position.copy(tmp);
+      look.copy(tmp).add(tmp2.set(-0.25 - drag * 0.1, 0.42 - drag * 0.5, 0.65 + drag * 0.5));
+      cig.lookAt(look);
+      const inhale = puff === 3 || puff === 4 ? 1 : 0;
+      mood.ember += ((0.35 + inhale * 1.5 + Math.sin(t * 7) * 0.05) - mood.ember) * (1 - Math.exp(-dt * 4));
+      ember.material.color.setRGB(5 * mood.ember, 1.3 * mood.ember, 0.25 * mood.ember);
+      ember.getWorldPosition(tmp);
+      emberGlow.light.position.copy(tmp);
+      emberGlow.level = here ? mood.ember : 0;
+      smoke.position.copy(tmp);
+      smoke.material.uniforms.time.value = t;
+      smoke.material.uniforms.amount.value = here && !reduced ? (0.16 + (puff >= 6 ? 0.22 : 0)) * lampOn * mood.presence : 0;
+      // His eyes are only there when something lights them: the ember, or your pulse.
+      const glint = here ? inhale * 0.9 + mood.beat * 2.2 + mood.lean * 0.5 : 0;
+      stranger.head.updateWorldMatrix(true, false);
+      for (const e of eyes) {
+        e.position.set(e.userData.side * 0.032, 0.072, 0.108).applyMatrix4(stranger.head.matrixWorld);
+        e.visible = glint > 0.02;
+        e.material.color.setRGB(glint * 2.2, glint * 0.30, glint * 0.10);
+      }
+
+      writer.look(0.06 + Math.sin(t * 0.4) * 0.02, Math.sin(t * 0.3) * 0.07);
+      // He puts the cloth down at closing time.
+      const working = mood.phase === "none" || mood.phase === "counter";
+      wipe += dt * (working ? 2.1 : 0.0);
+      barkeep.pose(reduced ? 0 : (0.5 - 0.5 * Math.cos(wipe)) * 4);
+      tumbler.visible = working;
+      barkeep.group.updateWorldMatrix(true, false);
+      tumbler.position.copy(barkeep.handAt(reduced ? 0 : (0.5 - 0.5 * Math.cos(wipe)) * 4, tmp)).applyMatrix4(barkeep.group.matrixWorld);
+      tumbler.rotation.set(0.35, Math.sin(wipe) * 0.5, 0.25);
+      barkeep.look(0.02, mood.phase === "none" ? Math.sin(t * 0.13) * 0.4 - 0.1 : -0.12, 0);
+      if (!reduced) {
+        const d = dustGeo.attributes.position;
+        for (let i = 0; i < DUST; i++) d.setY(i, 0.8 + ((d.getY(i) - 0.8 + dt * 0.02) % 1.5));
+        d.needsUpdate = true;
+        dust.rotation.y += dt * 0.015;
+      }
+      dust.material.opacity = 0.32 * lampOn;
+      glassBeam.material.uniforms.on.value = lampOn;
+
+      const st = actors.standing.group;
+      if (mood.phase !== "none") {
+        writer.group.visible = false;
+        // Over your own shoulder there is nothing of you to see.
+        const seated = shotName === "mirror";
+        writer.group.visible = seated;
+        st.visible = !seated && shotName !== "counter" && shotName !== "empty";
+      } else writer.group.visible = true;
+      if (mood.phase === "exit" && !reduced) st.position.lerp(tmp.set(6.2, 0, 3.6), 1 - Math.exp(-dt * 0.16));
+      baked.time.value = t;
+    };
+    selfie(room, [1.2, 1.5, -0.4]);
+    return room;
+  }
+  // ——— Bellwether, 1683: two pictures of each place. What he says, and what she wrote. ———
+  const visions = {};
+  const loadVision = (id) => (visions[id] ??= Promise.all([loadPicture(`vision_${id}_a`), loadPicture(`vision_${id}_b`), loadPicture(`vision_${id}_z`)]));
+  // ——— Rendering ———
+  let inset = 0, lines = 470, slow = 0;
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
-    renderer.setSize(w, h, false);
-    const lowH = Math.max(220, Math.min(400, Math.round(h / 2.6)));
-    const lowW = Math.round((lowH * w) / h);
-    sceneRT.setSize(lowW, lowH);
-    paintRT.setSize(lowW, lowH);
-    paint.uniforms.texel.value.set(1 / lowW, 1 / lowH);
-    screen.uniforms.resolution.value.set(w, h);
+    // Whole device pixels per picture pixel, so the grid stays even.
+    const dpr = Math.min(devicePixelRatio || 1, 3);
+    const px = Math.max(1, Math.round((h * dpr) / lines));
+    const lw = Math.max(2, Math.ceil((w * dpr) / px)), lh = Math.max(2, Math.ceil((h * dpr) / px));
+    renderer.setSize(lw, lh, false);
+    post.setSize(lw, lh);
+    mirror.setSize(lw, lh);
+    glass.setSize(lw * 2, lh * 2);
+    for (const r of Object.values(rooms)) r.baked?.mirror.res.value.set(lw, lh);
     camera.aspect = (w + inset) / h;
-    camera.setViewOffset(w + inset, h, inset, 0, w, h);
+    if (inset) camera.setViewOffset(w + inset, h, inset, 0, w, h);
     camera.updateProjectionMatrix();
   }
   addEventListener("resize", resize);
 
   // ——— Direction ———
-  const camPos = new THREE.Vector3(...SHOTS["desk-parcel"].pos);
-  const camLook = new THREE.Vector3(...SHOTS["desk-parcel"].look);
-  let shot = SHOTS["desk-parcel"];
-  let fov = shot.fov;
-  const mood = { hunger: 0, presence: 0, night: 0, nightTarget: 0, fade: 1, fadeTarget: 0, fadeRate: 3, glitch: 0, beat: 0, vanishUntil: 0, strangerGone: false, phase: "none", phaseAt: 0 };
+  const actors = {};
+  let shotName = "title", shot = SHOTS.title, shotAt = performance.now(), fov = shot.fov;
+  let room = null, pending = null;
+  const camPos = V(shot.pos), camLook = V(shot.look), aimPos = new THREE.Vector3(), aimLook = new THREE.Vector3();
+  const mood = { unease: 0, presence: 0, fade: 1, fadeTarget: 1, fadeRate: 3, glitch: 0, beat: 0, vanishUntil: 0, strangerGone: false, phase: "none", phaseAt: 0, swingAt: 0, lean: 0, leanTarget: 0, tilt: 0, ember: 0.4, vision: 0, visionTarget: 0, visionB: 0, visionBTarget: 0, visionAt: 0, visionRed: 0, signOff: false, fireAt: 0, boltAt: 0 };
   const pointer = new THREE.Vector2(), parallax = new THREE.Vector2();
   let hovered = null, tappedAt = -Infinity;
 
   function setShot(name, { cut = false } = {}) {
+    if (!SHOTS[name]) return;
+    const change = SHOTS[name].room !== shot.room || !room;
+    if (name === shotName && !cut && !change) return;
+    shotName = name;
     shot = SHOTS[name];
-    if (cut || reduced) {
+    shotAt = performance.now();
+    if (change) {
+      room = rooms[shot.room] ?? null;
+    }
+    if (change || cut) room?.enter?.();
+    if (cut || reduced || change) {
       camPos.set(...shot.pos);
       camLook.set(...shot.look);
       fov = shot.fov;
     }
   }
   function setHighlight(name, on) {
-    for (const m of hotspots[name] ?? []) m.material.emissive?.setHex(on ? 0x3a2410 : 0x000000);
+    for (const m of hotspots[name] ?? []) if (m.material.emissive && name !== "lamp") m.material.emissive.setHex(on ? 0x3a2008 : 0x000000);
   }
   const raycaster = new THREE.Raycaster();
   canvas.addEventListener("pointermove", (e) => {
     const r = canvas.getBoundingClientRect();
     pointer.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     raycaster.setFromCamera(pointer, camera);
-    const hit = raycaster.intersectObjects(Object.values(hotspots).flat().filter((m) => m.visible && isShown(m)), false)[0];
+    const hit = mood.visionTarget > 0 ? null : raycaster.intersectObjects(Object.values(hotspots).flat().filter((m) => isShown(m)), false)[0];
     const name = hit && hotspotLabel(hit.object.userData.hotspot) ? hit.object.userData.hotspot : null;
     if (name !== hovered) {
       if (hovered) setHighlight(hovered, false);
@@ -752,223 +977,277 @@ export function startWorld(canvas, { reduced = false, hotspotLabel = () => null,
   });
   canvas.addEventListener("click", () => {
     if (!hovered) return;
-    if (hovered === "lamp") tappedAt = performance.now();
+    if (hovered === "lamp") tappedAt = mood.swingAt = performance.now();
     onPick(hovered);
   });
   function isShown(m) {
-    for (let o = m; o; o = o.parent) if (!o.visible) return false;
-    return true;
-  }
-  function setOpacity(mats, o) {
-    for (const m of mats) {
-      m.transparent = o < 1;
-      m.opacity = o;
-      m.depthWrite = o >= 1;
+    let o = m;
+    for (; o; o = o.parent) {
+      if (!o.visible) return false;
+      if (o === room?.scene) return true;
     }
+    return false;
   }
 
   // ——— Frame loop ———
+  const seenBy = new THREE.Vector3(), side = new THREE.Vector3(), upV = new THREE.Vector3();
   let last = performance.now();
   function frame(now) {
+    requestAnimationFrame(frame);
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     const t = now / 1000;
-    const k = 1 - Math.exp(-dt * (reduced ? 50 : 1.8));
-    const drift = reduced ? 0 : 1;
-    parallax.lerp(pointer, 1 - Math.exp(-dt * 2));
-    camPos.lerp(new THREE.Vector3(...shot.pos), k);
-    camLook.lerp(new THREE.Vector3(...shot.look), k);
-    fov += (shot.fov - fov) * k;
-    camera.position.copy(camPos).add(new THREE.Vector3(Math.sin(t * 0.21) * 0.06 + parallax.x * 0.12, Math.sin(t * 0.17) * 0.04 + parallax.y * 0.06, 0).multiplyScalar(drift));
-    camera.lookAt(camLook);
-    camera.fov = fov;
-    camera.updateProjectionMatrix();
-
-    mood.fade += (mood.fadeTarget - mood.fade) * (1 - Math.exp(-dt * mood.fadeRate));
-    mood.night += (mood.nightTarget - mood.night) * (1 - Math.exp(-dt * 0.9));
+    const ease = (rate) => 1 - Math.exp(-dt * rate);
+    mood.fade += (mood.fadeTarget - mood.fade) * ease(mood.fadeRate);
+    mood.lean += (mood.leanTarget - mood.lean) * ease(1.6);
     mood.beat *= Math.exp(-dt * 5);
     mood.glitch = Math.max(0, mood.glitch - dt * 1.4);
+    mood.vision += clamp(mood.visionTarget - mood.vision, -dt / 0.9, dt / 1.5);
+    mood.visionB += clamp(mood.visionBTarget - mood.visionB, -dt * 3, dt / 2.4);
+    parallax.lerp(pointer, ease(2));
 
-    // Lights: steady lamp with rare dips, more of them as the hunger grows.
-    const flick = reduced ? 0 : Math.max(lampFlicker(now * (1 + mood.hunger * 0.25)), now - tappedAt < 1200 ? lampFlicker(now - tappedAt + 17000) : 0);
-    const out = (delay) => (mood.phase === "fed" ? THREE.MathUtils.clamp(1 - (now - mood.phaseAt - delay) / 400, 0, 1) : 1);
-    const dim = mood.phase === "compelled" ? 0.45 : 1;
-    lamp.intensity = 55 * (1 - flick * 0.85) * out(0) * dim;
-    bulb.material.color.setScalar(Math.max(0.05, (1 - flick * 0.85) * out(0)));
-    pendants.forEach((p, i) => (p.intensity = 9 * out(700 + i * 260) * dim));
-    neonLight.intensity = 7 * out(1600) * (Math.sin(t * 37) > 0.97 - mood.hunger * 0.02 ? 0.3 : 1);
-    neon.material.opacity = out(1600);
-    windowLight.intensity = 70 * out(2300);
-    rainMat.uniforms.time.value = t;
-    rainMat.uniforms.night.value = 1 - out(2300);
-
-    // The stranger: fades in, smokes, and is not always there.
-    mood.presence = Math.min(1, mood.presence + dt / 2.4);
-    const vanishing = now < mood.vanishUntil;
-    const flickerHide = vanishing && !reduced ? Math.sin(now * 0.09) > -0.2 : vanishing;
-    stranger.group.visible = !mood.strangerGone && !flickerHide && mood.presence > 0;
-    setOpacity(strangerMats, mood.presence);
-    const puff = reduced ? 0 : smokingFrame(now % 27000);
-    const lift = puff ? Math.sin((Math.min(puff, 8) / 8) * Math.PI) : 0;
-    stranger.arms[1].elbow.rotation.x = -1.15 - lift * 1.1;
-    stranger.arms[1].shoulder.rotation.x = -0.45 - lift * 0.35;
-    stranger.head.rotation.x = Math.sin(t * 0.4) * 0.04 + 0.12;
-    emberLight.intensity = stranger.group.visible ? 0.4 + lift * 0.8 + Math.sin(t * 9) * 0.05 : 0;
-    // His eyes are only there when something lights them: the ember, or your pulse.
-    const glint = stranger.group.visible ? 0.3 + lift * 0.4 + mood.beat * 0.8 : 0;
-    stranger.eyes.forEach((e) => {
-      e.visible = true;
-      e.material.color.setRGB(glint, glint * 0.1, glint * 0.05);
-    });
-    poseParcel(now);
-    poseTypewriter(dt);
-    ember.updateWorldMatrix(true, false);
-    const emberAt = new THREE.Vector3().setFromMatrixPosition(ember.matrixWorld);
-    for (const s of smoke) {
-      s.userData.age = (s.userData.age + dt * 0.18) % 1;
-      const a = s.userData.age;
-      s.position.copy(emberAt).add(new THREE.Vector3(Math.sin(a * 6 + t) * 0.05 * a, a * 0.9, Math.cos(a * 5) * 0.04 * a));
-      s.scale.setScalar(0.05 + a * 0.35);
-      s.material.opacity = stranger.group.visible && !reduced ? Math.sin(a * Math.PI) * 0.22 : 0;
-    }
-    writer.head.rotation.y = Math.sin(t * 0.3) * 0.08;
-    const breathe = 1 + Math.sin(t * 1.1) * 0.006;
-    stranger.group.scale.y = breathe;
-    barkeep.arms[1].elbow.rotation.z = Math.sin(t * 2.2) * 0.25;
-    barkeep.head.rotation.y = mood.phase === "none" ? Math.sin(t * 0.13) * 0.5 : 0.6;
-    if (!reduced) {
-      const d = dust.geometry.attributes.position;
-      for (let i = 0; i < d.count; i++) d.setY(i, 0.8 + ((d.getY(i) - 0.8 + dt * 0.03) % 1.5));
-      d.needsUpdate = true;
-      dust.rotation.y += dt * 0.02;
+    const f = post.film;
+    f.time.value = post.air.time.value = t;
+    f.unease.value = Math.min(1, mood.unease / 6);
+    f.glitch.value = reduced ? 0 : mood.glitch;
+    f.beat.value = reduced ? 0 : mood.beat;
+    f.fade.value = clamp(mood.fade, 0, 1);
+    f.still.value = reduced ? 1 : 0;
+    f.vision.value = mood.vision;
+    f.visionB.value = mood.visionB;
+    f.visionZoom.value = reduced ? 0.4 : Math.min(1, (now - mood.visionAt) / 26000);
+    f.visionShift.value.set(-parallax.x * 0.016 + (reduced ? 0 : Math.sin(t * 0.19) * 0.006), -parallax.y * 0.009);
+    if (!room) return;
+    // A machine that cannot keep up gets bigger pixels, once.
+    slow = dt > 1 / 28 ? slow + dt : Math.max(0, slow - dt);
+    if (slow > 4 && lines > 330) {
+      lines = 330;
+      resize();
     }
 
-    // The writer, when the lights are gone.
-    if (monster.group.visible) {
-      const twitch = !reduced && Math.sin(t * 1.7) > 0.93 ? (Math.sin(t * 40) > 0 ? 0.35 : -0.25) : 0;
-      monster.head.rotation.z = twitch;
-      monster.spine.rotation.x = 0.5 + Math.sin(t * 0.9) * 0.04;
-      monster.arms[0].shoulder.rotation.x = -0.5 + Math.sin(t * 0.7) * 0.05;
-      monster.arms[1].shoulder.rotation.x = -1.1 + Math.sin(t * 0.6) * 0.08;
-      monster.arms[1].elbow.rotation.x = -0.4;
-      monster.glow.intensity = 0.35 + Math.sin(t * 3) * 0.08;
-      monster.group.position.lerp(new THREE.Vector3(1.25, 0, -0.9), 1 - Math.exp(-dt * (reduced ? 50 : 0.12)));
+    // The camera creeps toward its subject for as long as a shot lasts.
+    const creep = reduced ? 0 : 1 - Math.pow(1 - Math.min(1, (now - shotAt) / 1000 / shot.slow), 2);
+    aimLook.set(...shot.look);
+    aimPos.set(...shot.pos);
+    seenBy.copy(aimLook).sub(aimPos).normalize();
+    aimPos.addScaledVector(seenBy, shot.push * creep);
+    camPos.lerp(aimPos, ease(reduced ? 50 : 1.8));
+    camLook.lerp(aimLook, ease(reduced ? 50 : 1.8));
+    fov += (shot.fov - fov) * ease(1.8);
+    const reachOut = camPos.distanceTo(camLook), drift = reduced ? 0 : 0.012 * reachOut;
+    side.crossVectors(seenBy, camera.up).normalize();
+    upV.crossVectors(side, seenBy);
+    camera.position.copy(camPos).addScaledVector(side, (Math.sin(t * 0.21) * 0.7 + parallax.x * 2.2) * drift).addScaledVector(upV, (Math.sin(t * 0.17) * 0.5 + parallax.y * 1.1) * drift);
+    camera.lookAt(camLook);
+    // Narrow windows keep the subject by widening the lens.
+    camera.fov = fov * (camera.aspect < 1.5 ? Math.min(1.7, 1 + (1.5 - camera.aspect) * 0.62) : 1);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+
+    if (mood.vision >= 0.999) return void post.render(); // the room is out of sight; let it rest
+    room.update(t, dt, now);
+    let n = 0;
+    const a = post.air;
+    for (const g of room.glows) {
+      g.light.intensity = g.power * g.level;
+      if (n < MAX_GLOWS && g.level * g.halo > 0.001) {
+        a.glowPos.value[n].set(g.light.position.x, g.light.position.y, g.light.position.z, g.core);
+        a.glowColor.value[n++].set(g.color.r, g.color.g, g.color.b).multiplyScalar(g.halo * g.level);
+      }
     }
-    if (mood.phase === "fed" && now - mood.phaseAt > 2600) monster.group.visible = true;
-    rim.intensity = monster.group.visible ? 40 + Math.sin(t * 2) * 6 : 0;
-    dust.visible = mood.night < 0.4;
-    if (mood.phase === "spared") standing.group.position.lerp(new THREE.Vector3(5.2, 0, 4.4), 1 - Math.exp(-dt * 0.35));
-
-    paint.uniforms.time.value = screen.uniforms.time.value = t;
-    paint.uniforms.hunger.value = screen.uniforms.hunger.value = Math.min(1, mood.hunger / 6);
-    paint.uniforms.night.value = screen.uniforms.night.value = mood.night;
-    paint.uniforms.glitch.value = reduced ? 0 : mood.glitch;
-    screen.uniforms.beat.value = reduced ? 0 : mood.beat;
-    screen.uniforms.fade.value = mood.fade;
-
-    renderer.setRenderTarget(sceneRT);
-    renderer.render(scene, camera);
-    quad.material = paint;
-    renderer.setRenderTarget(paintRT);
-    renderer.render(postScene, postCam);
-    quad.material = screen;
-    renderer.setRenderTarget(null);
-    renderer.render(postScene, postCam);
+    a.glowCount.value = n;
+    a.haze.value = room.haze;
+    a.fogDensity.value = room.fogDensity;
+    a.fogColor.value.set(...room.fogColor);
+    a.focus.value = shot.focus;
+    a.aperture.value = shot.aperture * (post.sceneRT.height / 470) * 3.2;
+    f.exposure.value = room.exposure;
+    renderer.info.reset();
+    if (room.mirror) {
+      room.baked.mirror.texture.value = null;
+      mirror.render(room.scene, camera, room.hide);
+      room.baked.mirror.texture.value = mirror.texture;
+    }
+    room.showGlass?.(!!shot.glass);
+    if (shot.glass) room.glass();
+    renderer.setRenderTarget(post.sceneRT);
+    renderer.render(room.scene, camera);
+    const l = room.lamp;
+    if (l?.shadow.map) {
+      a.tShadow.value = l.shadow.map.depthTexture;
+      a.shadowMatrix.value.copy(l.shadow.matrix);
+      a.lampPos.value.copy(l.position);
+      a.lampDir.value.copy(l.target.position).sub(l.position).normalize();
+      a.lampCos.value = Math.cos(l.angle);
+      a.lampColor.value.set(l.color.r, l.color.g, l.color.b);
+      a.lampOn.value = l.intensity / room.lampPower;
+      a.beam.value = room.beam * (shot.beam ?? 1);
+    } else a.beam.value = 0;
+    a.invProj.value.copy(camera.projectionMatrixInverse);
+    a.camWorld.value.copy(camera.matrixWorld);
+    a.camPos.value.copy(camera.position);
+    post.render();
     canvas.dataset.artReady = "true";
-    requestAnimationFrame(frame);
   }
+
+  // The street and the study come first; the bar arrives while you read your post.
+  const wanted = [];
+  let done = 0;
+  const step = (p) => {
+    wanted.push(p);
+    return p.then((v) => (onProgress(++done / 13), v));
+  };
+  const cast = (name) => step(loadActor(name)).then((a) => (actors[name] = a));
+  const ready = Promise.all([cast("standing"), cast("desk")]).then(() => Promise.all([step(buildStreet()), step(buildStudy()), step(buildAlley())]));
+  const barReady = ready.then(() => Promise.all(["stranger", "writer", "barkeep"].map(cast))).then(() => step(buildBar()));
+  barReady.then(() => {
+    resize();
+    // Compile behind the curtain so the first cut to the bar does not stall.
+    renderer.compile(rooms.bar.scene, camera);
+    for (const id of ["fire", "lock", "river"]) loadVision(id).then((ts) => ts.forEach((x) => renderer.initTexture(x)));
+  });
+  ready.then(() => {
+    resize();
+    setShot(shotName, { cut: true });
+  }, () => {});
+  barReady.catch((error) => console.error(error));
   resize();
   requestAnimationFrame(frame);
 
   return {
+    ready, barReady,
+    get shotName() {
+      return shotName;
+    },
     setInset(px) {
       inset = px;
       resize();
     },
     shot: setShot,
-    // A cut through black, for changes of place. A slow cut lingers in the dark, then the camera
-    // drifts in from further back as the room fades up.
+    fadeIn(rate = 0.8) {
+      mood.fadeRate = rate;
+      mood.fadeTarget = 0;
+    },
+    // A cut through black, for changes of place. A slow cut lingers in the dark first.
     cut(name, then, { slow = false, hold = 0 } = {}) {
-      mood.fadeRate = slow ? 1.5 : 3;
+      mood.fadeRate = slow ? 1.8 : 3.4;
       mood.fadeTarget = 1;
-      setTimeout(() => {
+      pending = {};
+      const mine = pending;
+      const wait = new Promise((r) => setTimeout(r, reduced ? 0 : slow ? 1900 : 800));
+      Promise.all([wait, SHOTS[name].room === "bar" ? barReady : ready]).then(() => {
+        if (mine !== pending) return;
+        mood.fade = 1;
         setShot(name, { cut: true });
-        if (slow && !reduced) camPos.add(new THREE.Vector3(...shot.pos).sub(new THREE.Vector3(...shot.look)).setLength(2.2));
         then?.();
-        setTimeout(() => (mood.fadeTarget = 0), reduced ? 0 : hold);
-      }, reduced ? 0 : slow ? 2000 : 650);
+        setTimeout(() => {
+          shotAt = performance.now();
+          mood.fadeRate = slow ? 1.1 : 3;
+          mood.fadeTarget = 0;
+        }, reduced ? 0 : hold);
+      });
     },
-    // One keystroke: a key goes down, a type bar strikes, the carriage steps left.
-    typeKey(char) {
-      if (char === " ") spacePress = 1;
-      else keyPress[Math.floor(Math.random() * keys.length)] = 1;
-      strike = 1;
-      strikeBar = Math.floor(Math.random() * typeBars.length);
-      carriageTarget = Math.max(-0.1, carriageTarget - 0.0025);
+    // Bellwether. contradicted: the same place, as the diary has it.
+    async vision(id, contradicted = false) {
+      const [ta, tb, tz] = await loadVision(id);
+      const f = post.film;
+      if (mood.visionTarget === 0) {
+        f.tVision.value = ta;
+        f.tVisionB.value = tb;
+        f.tVisionDepth.value = tz;
+        mood.visionAt = performance.now();
+        mood.visionB = 0;
+      }
+      mood.visionTarget = 1;
+      mood.visionBTarget = contradicted ? 1.4 : 0;
+      if (reduced) {
+        mood.vision = 1;
+        mood.visionB = mood.visionBTarget;
+      }
     },
-    carriageReturn() {
-      carriageTarget = 0.08;
+    visionTurn() {
+      mood.visionBTarget = 1.4;
+      if (reduced) mood.visionB = 1.4;
     },
-    parcel(open) {
-      parcelOpenedAt = open ? performance.now() : null;
+    visionEnd() {
+      mood.visionTarget = 0;
+      shotAt = performance.now();
+      if (reduced) mood.vision = 0;
+    },
+    unease(n) {
+      mood.unease = n;
+    },
+    // You stop at the bar first. The back table is empty.
+    atCounter() {
+      mood.phase = "counter";
+      mood.strangerGone = true;
+      actors.standing.group.position.set(1.95, 0, -2.15);
+      actors.standing.group.rotation.y = Math.PI - 0.55;
     },
     strangerArrives() {
+      mood.phase = "none";
       mood.presence = 0;
       mood.strangerGone = false;
+      actors.standing.group.visible = false;
     },
-    hunger(level) {
-      mood.hunger = level;
+    lean(on) {
+      mood.leanTarget = on ? 1 : 0;
+    },
+    parcel(open) {
+      type.openParcel(open);
+    },
+    typeKey(ch) {
+      type.key(ch);
+    },
+    carriageReturn() {
+      type.home();
     },
     writerAtDesk(on) {
-      deskWriter.group.visible = on;
+      actors.desk.group.visible = on;
     },
     cue(kind) {
       if (kind === "glitch") mood.glitch = 1;
       if (kind === "heartbeat") {
         mood.beat = 1;
-        setTimeout(() => (mood.beat = Math.max(mood.beat, 0.7)), 260);
+        setTimeout(() => (mood.beat = 1), 240);
       }
       if (kind === "vanish") {
         mood.glitch = 1;
-        mood.vanishUntil = performance.now() + 1600;
+        mood.vanishUntil = performance.now() + 2600;
       }
     },
-    // The interview is over. Stand up; there is no one across the table.
+    // You come back down with the page, and nobody is at the back table.
     reveal() {
+      mood.phase = "reveal";
+      mood.swingAt = performance.now();
       mood.strangerGone = true;
-      mood.glitch = 1;
-      writer.group.visible = false;
-      writerChair.rotation.y = Math.PI * 0.8;
-      writerChair.position.z = 1.05;
-      standing.group.visible = true;
-      setShot("table");
+      actors.standing.group.position.set(-0.55, 0, 0.95);
+      actors.standing.group.rotation.y = Math.PI * 0.95;
+      setShot("empty", { cut: true });
     },
-    nightfall(fate) {
-      mood.phase = fate;
-      mood.phaseAt = performance.now();
-      if (fate === "fed") {
-        mood.nightTarget = 1;
-        mood.beat = 1;
-        setTimeout(() => {
-          standing.group.visible = false;
-          setShot("prey", { cut: true });
-        }, reduced ? 0 : 2500);
-      } else if (fate === "compelled") {
-        standing.eyes.forEach((e) => (e.visible = true));
-        mood.nightTarget = 0.35;
-        setShot("prey");
-      } else setShot("exit");
+    walkOut() {
+      mood.phase = "exit";
+      actors.standing.group.position.set(5.25, 0, 2.75);
+      actors.standing.group.rotation.y = 1.05;
+      setShot("exit", { cut: true });
+    },
+    startFire() {
+      mood.fireAt = performance.now();
+      mood.boltAt = 0;
+    },
+    liftBolt() {
+      mood.boltAt = performance.now();
+    },
+    signOff() {
+      mood.signOff = true;
     },
     resetNight() {
-      Object.assign(mood, { night: 0, nightTarget: 0, phase: "none", strangerGone: false, presence: 0 });
-      writer.group.visible = true;
-      writerChair.rotation.y = Math.PI;
-      writerChair.position.z = 0.85;
-      standing.group.visible = false;
-      standing.group.position.set(-0.8, 0, 0.75);
-      standing.eyes.forEach((e) => (e.visible = false));
-      monster.group.visible = false;
-      monster.group.position.set(0.5, 0, 0.9);
+      mood.phase = "none";
+      mood.strangerGone = mood.signOff = false;
+      mood.swingAt = mood.boltAt = 0;
     },
+    // For the art tools: the scene graph, and numbers on the last frame.
+    rooms, actors, camera, THREE,
+    stats: () => ({ ...renderer.info.render, w: renderer.domElement.width, h: renderer.domElement.height }),
   };
 }

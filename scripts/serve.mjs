@@ -7,6 +7,9 @@ const mime = {
   ".js": "text/javascript",
   ".css": "text/css",
   ".png": "image/png",
+  ".webp": "image/webp",
+  ".json": "application/json",
+  ".glb": "model/gltf-binary",
 };
 const port = Number(process.env.PORT || 5173);
 const host = process.env.HOST || "0.0.0.0";

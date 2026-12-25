@@ -1,55 +1,59 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { freshState, judge, pickBeat, doDeed, leaveBar, resolveNightfall } from "../story.js";
-import { asides, deeds, nightfall } from "../asides.js";
+import { readFileSync } from "node:fs";
+import { freshState, doDeed, goUp, advise, counter, questions, bolting, goodbye, deskLines, arrival, letter, opening } from "../story.js";
+import { asides, deeds, closing, good, psycho } from "../asides.js";
 
-test("Monster judgments and lines feed the hunger", () => {
+test("each deed happens once, only at the bar", () => {
   const s = freshState();
-  s.current = 0;
-  s.stage = "claim";
-  s.held = 0;
-  judge(s, "pin");
-  assert.equal(s.hunger, 1);
-  s.scene = "desk";
-  pickBeat(s, beatIndex(0, "Monster"));
-  assert.equal(s.hunger, 2);
+  assert.equal(doDeed(s, "gerry"), false);
+  s.scene = "bar";
+  assert.ok(doDeed(s, "gerry"));
+  assert.equal(doDeed(s, "gerry"), false);
 });
-test("each deed happens once, only at the bar; watching the barkeep feeds the hunger", () => {
+test("you go up once he has told you all of it", () => {
   const s = freshState();
-  assert.ok(doDeed(s, "barkeep"));
-  assert.equal(doDeed(s, "barkeep"), false);
-  assert.equal(s.hunger, 1);
-  s.scene = "desk";
-  assert.equal(doDeed(s, "mirror"), false);
-});
-test("leaving mid-claim lets it slide, and only the bar can be left", () => {
-  const s = freshState();
-  s.current = 1;
-  s.stage = "claim";
-  assert.ok(leaveBar(s));
-  assert.deepEqual(s.decisions, [{ question: 1, action: "slide" }]);
-  assert.equal(s.scene, "nightfall");
-  assert.equal(leaveBar(s), false);
-  assert.equal(resolveNightfall(s, "forgave"), false);
-  assert.ok(resolveNightfall(s, "spared"));
-  assert.equal(s.barkeep, "spared");
+  s.scene = "bar";
+  s.asked = [0, 1];
+  assert.equal(goUp(s), false);
+  s.asked.push(2);
+  assert.ok(goUp(s));
   assert.equal(s.scene, "desk");
+  assert.equal(questions.length, 3);
 });
-test("feeding costs two hunger", () => {
-  const s = freshState();
-  s.scene = "nightfall";
-  assert.ok(resolveNightfall(s, "fed"));
-  assert.equal(s.hunger, 2);
-});
-test("every aside has text and only cues effects the room knows", () => {
-  const fx = [undefined, "glitch", "heartbeat", "vanish"];
-  const all = [...Object.values(asides).flat(), ...Object.values(deeds).flatMap((d) => d.entries), ...nightfall.reveal, ...nightfall.leave.entries, ...nightfall.compel.entries, ...nightfall.fed];
-  for (const e of all) {
-    assert.equal(typeof e.text, "string");
-    assert.ok(fx.includes(e.fx), e.fx);
+test("what you tell Gerry about the inspector sticks, and both endings remember it", () => {
+  for (const { id } of counter.answers) {
+    const s = freshState();
+    assert.equal(advise(s, "shrug"), false);
+    assert.ok(advise(s, id));
+    assert.equal(advise(s, id), false);
+    assert.ok(good.leaving[s.form].text);
+    assert.ok(psycho.form[s.form].length);
   }
 });
-import { beats } from "../story.js";
-function beatIndex(n, tone) {
-  return beats[n].options.findIndex((o) => o.tone === tone);
-}
+// Every line in the night, wherever it is kept.
+const lines = [];
+(function walk(x) {
+  if (Array.isArray(x)) x.forEach(walk);
+  else if (x && typeof x === "object") {
+    if (typeof x.text === "string") lines.push(x);
+    Object.values(x).forEach(walk);
+  }
+})([asides, deeds, closing, good, psycho, counter, bolting, goodbye, deskLines]);
+test("every line only asks for cues, sounds and shots that exist", () => {
+  const audio = readFileSync(new URL("../audio.js", import.meta.url), "utf8");
+  // world3d.js needs a browser, so its shots are read rather than imported.
+  const world = readFileSync(new URL("../world3d.js", import.meta.url), "utf8").match(/SHOTS = \{([\s\S]*?)\n\};/)[1];
+  const shots = [...world.matchAll(/^  "?([\w-]+)"?: \{ room/gm)].map((m) => m[1]);
+  assert.ok(lines.length > 80);
+  for (const e of lines) {
+    assert.ok(e.text.length);
+    assert.ok([undefined, "glitch", "heartbeat", "vanish"].includes(e.fx), e.fx);
+    if (e.shot) assert.ok(shots.includes(e.shot), e.shot);
+    if (e.sound) assert.ok(audio.includes(`"${e.sound}"`) || audio.includes(`${e.sound}:`), e.sound);
+  }
+});
+test("people talk; nobody shouts and nobody narrates with dashes", () => {
+  const all = [...lines.map((e) => e.text), ...letter, ...opening.arrive, ...arrival.lines, ...questions.flatMap((q) => [q.answer, q.claim, q.pinned, ...q.more, q.believed, q.slid])];
+  for (const t of all) assert.doesNotMatch(t, /[!—]/, t);
+});

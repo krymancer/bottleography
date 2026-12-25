@@ -1,94 +1,151 @@
-// The study, three nights ago. Nothing is explained here; the letter and the diary do that.
+// The room over the bar, three nights ago. Nothing is explained here; the letter and the diary do that.
 export const opening = {
-  title: "A parcel with your name on it.",
+  title: "A parcel on the landing.",
   arrive: [
-    "Rain all evening. Someone knocked once, and by the time you reached the door there was nobody on the step. Only a parcel, wrapped in brown paper gone soft with wet.",
-    "No stamp. No return address. Just your name across the top, in ink that has started to run.",
+    "You live over the Last Light. The room is Gerry’s, and he won’t take rent for it. You pulled him out of a fire in October, and as far as he’s concerned that’s that.",
+    "Tonight there’s a parcel outside your door. No stamp. Nobody knocked. Your name is on it, in ink that’s started to run.",
   ],
-  opened:
-    "The string gives. Under the lid, wrapped in oilcloth: a diary, swollen fat with water, its cover gone soft as skin. Something pale is tucked between its pages. A folded letter.",
-  bothRead:
-    "The dates in the diary say 1683. A hoax, then. A sick joke, or a sad old man with a story he needs someone to believe. You copy the three legible entries into your notebook anyway, and you mark Thursday on the calendar.",
-  go: "(Thursday. Go to the Last Light.)",
+  opened: "The knot comes undone on the first tug. Inside, in oilcloth, there’s an old diary that’s been in water, and a letter folded into it.",
+  bothRead: "1683. It’s a hoax, or it’s some lonely old man. You copy the three entries you can read into your notebook anyway. Thursday’s only three days off, and it’s only downstairs.",
+  go: "(Thursday. Go and meet him.)",
   barTitle: "The Last Light.",
-  bar: [
-    "Thursday comes the way bad news does: slowly, then all at once. The Last Light sits at the end of Wharf Street with half its sign burned out, and the rain has been at it all night.",
-    "Inside: wet coats, yesterday’s smoke, a barkeep polishing a glass that is already clean. Every table is empty but one.",
-    "At the back, where the lamp gives up, a cigarette ember lifts. A hand. A shoulder. A hat brim, tipped low.",
-  ],
-  sit: "(Sit down across from him.)",
 };
 
-// The letter is in the immortal's hand, which is to say, yours.
+// Wharf Street, outside.
+export const arrival = {
+  lines: [
+    "Thursday, and it hasn’t stopped raining. You’ve been twice round the block to clear your head.",
+    "You step over the loose flagstone by the door. You’ve lived here seven weeks and you’ve never once tripped on it.",
+  ],
+  go: "(Push the door.)",
+};
+
+// Gerry, before you sit down. What you tell him about the inspector stays told.
+export const counter = {
+  welcome: [
+    { who: "GERRY", text: "There you are. Look at the state of you. Sit, the pot’s on." },
+    { text: "Two sugars. You told him once, the night of the fire, and he’s never had to ask again. He wheezes a bit, bending for the milk." },
+    { who: "GERRY", text: "Jean’s posted me a toaster. My sister. Two slices. I said, Jean, there’s one of me." },
+    { who: "GERRY", text: "Anyway. That fire inspector rang again." },
+  ],
+  ask: "What did he want?",
+  inspector: [
+    { who: "GERRY", text: "It’s the storeroom. He says the bolt on the alley side was across. On the outside. So somebody shut it, he says, with me in there." },
+    { who: "GERRY", text: "I said who’d do that? Nobody comes down that alley. You did, thank God, but that was after." },
+    { who: "GERRY", text: "So he can come and poke about again, or I sign the form that says accident and we’re done. What would you do?" },
+  ],
+  answers: [
+    { id: "signed", text: "Sign it, Gerry. Put it behind you.", reply: [{ who: "GERRY", text: "Yeah. You’re right. I’ll do it tonight." }] },
+    { id: "open", text: "Let him come and look.", reply: [{ who: "GERRY", text: "You think? All right. I’ll ring him Monday. If you think." }] },
+  ],
+  thanks: [
+    { who: "GERRY", text: "I keep thinking, if you hadn’t been walking past." },
+    { text: "He says it most days. You’ve never told him to stop." },
+  ],
+  meeting: "I’m meeting someone. He’ll be at the back.",
+  sendOff: [
+    { who: "GERRY", text: "At this hour?" },
+    { text: "He looks over your shoulder, at the back table. He looks for a bit too long." },
+    { who: "GERRY", text: "Right you are. Give us a shout if you want a top-up." },
+  ],
+  sit: "(Take your tea to the back table.)",
+};
+
+// Bellwether as he tells it (a), and as she wrote it (b). One for each entry the water left.
+export const visions = [
+  {
+    id: "fire",
+    a: "They queued before it was light. Nobody said good morning.",
+    b: "I saw him carry the lamp in.",
+    after: "You can smell smoke. It’s only the ashtray.",
+  },
+  {
+    id: "lock",
+    a: "Mara on the chapel roof, that autumn.",
+    b: "Six of them inside. He had the key.",
+    after: "You’ve got hold of the edge of the table. You let go of it.",
+  },
+  {
+    id: "river",
+    a: "I walked out of there on my own.",
+    b: "I was running away from him.",
+    after: "You try to write that down. You get as far as ‘red coat’.",
+  },
+];
+
+// The letter is in his hand, which is to say, yours.
 export const letter = [
-  "To the biographer,",
-  "You write other people’s lives. I am told you write them well, and that you never let a dead man have the last word.",
-  "I am not dead. Not yet, and not in the way you would mean it. But I am forgetting. Faces first, then names, then whole years. They go out like lamps down a long street, one by one, and soon there will be nothing left but the dark at the end of it.",
-  "The diary in this parcel is the only account of me I did not write myself. It is not kind. Read it before we meet, so you know what to ask.",
-  "I want a book. Something with covers. Something that stays put when I can’t.",
-  "The Last Light, on Wharf Street. Thursday, before midnight. I will be at the last table, at the back, where the lamp doesn’t reach.",
-  "Bring the diary. Come alone. And don’t believe everything I tell you.",
+  "Hello,",
+  "I’m told you write up people’s lives and you’re not soft about it. I’d like you to do mine. One chapter, that’s all.",
+  "I’m older than I look. You won’t believe how old, so I won’t put it here.",
+  "I’m losing things. I don’t mean keys. I lost a whole wife last year. I found her photograph and had to turn it over to see who she was.",
+  "The diary isn’t mine, but it’s about me. Read it first. The water’s had most of it.",
+  "Thursday, half past ten, the back table at the Last Light. You know the place. When we’re done, go home and write it up the same night, while I still know what I told you.",
+  "Put down what you think I am. I’ll believe whatever you write. I won’t have anything else to go on.",
 ];
 
 // Water took most of the diary. [[...]] marks what it took.
 export const diaryPages = [
-  { date: "16 October 1683", text: "Snow before the harvest is in. [[The Aldous children]] sleep in the chapel now, it is the only roof that does not leak. [[He came to us in the spring and]] no one can say where from. [[Mother says]]" },
-  { scrap: 0, before: "[[Rats in the grain again.]] Tonight I saw him at the well, and then I saw [[him go down the lane with]]", after: "[[God keep us. God keep]]" },
-  { scrap: 1, before: "We are in the chapel, those of us left.", after: "[[He looked at the key a long time. Then he looked at me, and he]]" },
-  { scrap: 2, before: "[[I went down to the ferry at first light.]]", after: "[[He sat up anyway. He thanked the ferryman.]] I will not write his name. If I write it down he will [[come]]" },
-  { date: "", text: "[[...]] whoever finds this [[...]] do not let him tell it." },
+  { date: "16 October 1683", text: "The man who came in the spring is still in the barn. Mother says [[we need not feed him]] and that nobody asked him to stay. He says good morning to everyone. [[Nobody says it]] back." },
+  { scrap: 0, before: "[[I was at the window because of]] the cold.", after: "Then he ran and rang the bell himself. [[Everyone said how lucky that he]]" },
+  { scrap: 1, before: "He told them stone would not burn. [[They all thanked him.]]", after: "I got out by the little window. It took my sleeve. [[I could hear Mara]]" },
+  { scrap: 2, before: "[[I did not stop until]] the river.", after: "They could find no pulse in him, [[and then he sat up and]] smiled at me." },
+  { date: "", text: "I am grown now and [[nobody believes]] any of it. If you find this [[please]] do not let him tell it." },
 ];
 
 export const introductions = [
   {
-    short: "Where did you get this diary?",
-    answer:
-      "I didn’t get it. It gets me. It turns up. A trunk in a house I’d forgotten I owned. A pawnshop window in a city I swore I’d never go back to. Once in the pocket of a coat I’d bought new that morning. Every time a little wetter. Every time a few more pages gone to the water.",
+    short: "Where did you get the diary?",
+    answer: "It turns up. I’ve put it in two rivers. It just gets wet.",
     followUp: "Who wrote it?",
-    reply:
-      "A woman from Bellwether. I knew her, I think. I remember the back of her hand, the ink on her knuckle. Not her face. She wrote everything down, that one. As if the page could keep things from happening. I suppose it did keep them, in the end. Just not from happening.",
+    reply: "Some kid from the village. Nobody asked her to. She had a good memory, I’ll give her that.",
   },
   {
-    short: "Your letter says you’re forgetting. What’s happening to you?",
-    answer:
-      "You know how a story changes when you tell it too often? The edges wear off. That’s me. Faces go first, then names, then whole cities. Last month I found a photograph in my coat pocket. A woman on a sea wall. On the back, in my hand: ‘Our second summer.’ I sat with it all afternoon. Nothing. I still keep checking the pocket.",
-    followUp: "How long has this been happening?",
-    reply:
-      "How long have I been alive, you mean. I was forty-three for a while. Then a woman I’d known as a child came into my shop with her grandson, and I moved before the end of the month. The village in that diary was three hundred years ago. I was already lying about my age then. Before that… a house by the sea. I can’t tell you which came first.",
+    short: "Your letter says you’re losing things.",
+    answer: "What month is it? No, don’t tell me. November. There’s a calendar by the till. See, I’m all right if there’s a calendar.",
+    followUp: "And how old are you?",
+    reply: "Forty-three. I’ve been forty-three for a while. I found a door key in my coat last week. Nice key. I’ve no idea what it’s for.",
   },
   {
-    short: "Why do you want a book written? Why me?",
-    answer:
-      "Because I’ve tried writing it myself. I read it back the next morning and change things. A reason I must have had. Something I’m sure I couldn’t have done. After a week it’s a very comfortable story. A fairy tale, where the woodcutter is always the woodcutter and never the wolf.",
-    followUp: "That doesn’t answer why me.",
-    reply:
-      "Because you write the dead, and the dead don’t get to argue. I need someone who’ll ask how I know. Who won’t let me change the subject. Put it between two covers, where I can’t quietly rub it out on a bad night. And you have such good handwriting. I’ve always thought so.",
+    short: "Why do you want this written down?",
+    answer: "So I can read it. One day I’ll have lost the lot, and I’ll pick that up, and that’ll be who I am. So be nice, or don’t. I won’t know the difference.",
+    followUp: "Why me?",
+    reply: "You’re handy. You only live upstairs.",
   },
   {
-    short: "Who are you?",
-    answer:
-      "Depends who’s asking. A few decades, a few marriages, five or six cities… you pick up names. Sometimes a wife shortens one. Sometimes you need a new one to get work. I used to be careful about which one I answered to. Now they all sound about the same.",
-    followUp: "What about your first name?",
-    reply:
-      "I’ve tried. There’s a memory of someone calling me in from outside. My mother, I think. I can hear that she’s annoyed. I can’t hear the word. What frightens me is that you could say my first name right now, and I might not even look up.",
+    short: "What do I call you?",
+    answer: "What does he call you? Him with the teapot.",
+    followUp: "That’s not an answer.",
+    reply: "No. Got a bad chest, hasn’t he. You can hear it when it rains.",
   },
+];
+
+// The street door, between small talk and Bellwether.
+export const bolting = [
+  { who: "GERRY", text: "That door’s rattling. Shall I bolt it, or are you still waiting on your fella?", shot: "counter" },
+  { who: "THE STRANGER", text: "Have him bolt it." },
+  { kind: "you", text: "He’s here, Gerry. Go on, bolt it." },
+  { text: "Gerry looks at you, and at the table. Then he comes round the bar and bolts the door.", shot: "keeper", sound: "bolt" },
+  { who: "GERRY", text: "There. Nobody’ll bother you.", shot: "keeper" },
+  { text: "You open the diary between you and turn it to October." },
+  { who: "THE STRANGER", text: "Bellwether. God. Go on, then, what’s she say I did?" },
 ];
 
 export const scraps = [
   {
     title: "THE FIRE",
     date: "17 OCTOBER 1683",
-    text: "He carried the lamp into the grain house. By dawn, Bellwether was ash.",
+    text: "I saw him carry the lamp into the grain house. By morning there was no Bellwether.",
   },
   {
     title: "THE LOCK",
     date: "18 OCTOBER 1683",
-    text: "Mara put the chapel key in his palm. Six people were still behind the door.",
+    text: "Mara gave him the chapel key to mind. There were six of them inside when he turned it.",
   },
   {
     title: "THE RIVER",
     date: "19 OCTOBER 1683",
-    text: "He came out of the river with a child. The ferryman found no pulse in him.",
+    text: "I was running away from him when I fell in. He carried me out, and the ferryman told me to say thank you.",
   },
 ];
 export const questions = [
@@ -96,167 +153,143 @@ export const questions = [
     short: "Where were you when the village burned?",
     topic: "THE FIRE",
     scrap: 0,
-    answer:
-      "Bellwether. There’s a name I haven’t heard in a long time. They’ll tell you it was a beautiful place. It wasn’t. The winter had started early. We burned furniture before the trees. People stood outside the grain house and counted the sacks through the windows. I remember the counting better than I remember the faces.",
-    claim:
-      "I kept watch by the road. Never went near the grain house. By the time I smelled smoke, it was already too late.",
-    pinned:
-      "A lamp? That’s what she wrote? There were rats in the grain. A sickness. Someone had to do something. I remember thinking that. I don’t remember whether it was before or after I struck the match.",
-    believed:
-      "Thank you. No—don’t write that I thanked you. It makes it sound like I needed something from you.",
-    slid: "The road was white with frost. I can give you that much. It’s strange, the things that stay.",
+    answer: "There’d been no summer. They used to queue at the grain house in the dark, all the way down the lane, and count who was in front. I’d been there since the spring. I’d mended half their roofs. I couldn’t tell you one of them ever asked me in.",
+    claim: "I was asleep in the barn. I smelled the smoke and I ran and rang the bell. If I hadn’t, they’d have burned in their beds.",
+    pinned: "Did she? She must have been up late.",
+    more: [
+      "It was only meant to be the grain house. It was a dry night. You don’t think about wind.",
+      "They all came out. In their nightshirts, in the snow. And they were so pleased to see me. Somebody’s mother held my face.",
+    ],
+    believed: "They were good to me after that. Somebody gave me a coat.",
+    slid: "It was a dry night. I do remember that. You don’t get many.",
   },
   {
-    short: "Who was Mara to you?",
+    short: "Who was Mara?",
     topic: "THE LOCK",
     scrap: 1,
-    answer:
-      "She repaired the chapel roof. That’s the first thing I think of. Not her face, not her voice. Her boots dangling from a ladder. She’d hold the nails between her teeth, like she had a mouth full of little silver bones. Everyone else was afraid of heights. She said heights were just distance with an opinion.",
-    claim:
-      "She asked me to open the chapel. I couldn’t. Mara kept the only key. Those people were trapped, and I was useless.",
-    pinned:
-      "She put it in my hand? Then why do I remember her leaving? There was someone outside the door. Someone begging me not to open it. Maybe that was me. Would you put that in a book? A man afraid of his own hand?",
-    believed:
-      "She was brave. Make sure she gets a sentence of her own. People like me take up too much paper.",
-    slid: "I used to say her name every morning. A little ritual. One day I realised I’d been saying it without knowing who it belonged to.",
+    answer: "Chipped tooth. Swore like a docker. She did the chapel roof herself because the men got dizzy. I held the ladder for her once, and she dropped a slate on my hat. She said I watched people like I was waiting for them to fall off something.",
+    claim: "When the wind got up I put them in the chapel, because it’s stone. Then the door stuck. The wood swells, and you have to lift those old bolts a bit before they’ll slide. By the time I got it open, there wasn’t any hurry.",
+    pinned: "Oh. She gave it to me. That’s right.",
+    more: [
+      "I was going to open it. I was always going to open it. I just wanted to give it a minute.",
+      "They shout for anybody, to start with. Then they remember who’s out there, and it’s your name. All six of them. Nobody’d used it since I got there.",
+      "I waited a bit too long, that’s all.",
+    ],
+    believed: "She’d have liked you. No, she wouldn’t. She didn’t like anybody.",
+    slid: "Swollen wood. It’s a bugger. Ask your friend.",
   },
   {
-    short: "How did you survive the river?",
+    short: "What happened at the river?",
     topic: "THE RIVER",
     scrap: 2,
-    answer:
-      "I remember the child’s coat. Red wool, a missing sleeve. I held the collar between my teeth because my hands wouldn’t close. The water was so cold it stopped feeling like water. On the bank, someone turned me over with a boot. I could hear everything. I just couldn’t persuade my chest to move.",
-    claim:
-      "I crawled out alone. There was no child. If anyone survived that night, it wasn’t because of me.",
-    pinned:
-      "A child. Right. Yes. The coat. I was trying not to remember the coat. Because if I saved someone, I have to ask why I didn’t save the others. It’s easier to be one terrible thing, isn’t it?",
-    believed:
-      "Then leave it at that. A man who kept breathing. Nothing remarkable enough to print.",
-    slid: "For years, I dreamed of a small hand in mine. I thought it was something I’d invented to make the nights easier.",
-  },
-  {
-    short: "What do you want me to write?",
-    topic: "THE MEMORY",
-    scrap: null,
-    answer:
-      "Something that stays. I had a brother once. I know because I remember being jealous. The person is gone, but the jealousy survived him. Imagine that. Carrying the shape of a wound after you’ve forgotten the knife. Now multiply it by every person who has ever loved you.",
-    claim:
-      "Write it down as weather. A fire, a locked door, a river. Things that happened. Leave a little room for what you can’t know.",
-    pinned: "",
-    believed:
-      "You make it sound possible. A life that fits between two covers. No loose pages falling out.",
-    slid: "Just don’t mistake an empty space for an innocent one. I’ve done that often enough for both of us.",
+    answer: "It was cold. I can’t have been in long, but it was the sort of cold that makes your teeth hurt. The ferryman gave me his blanket. He went on and on about it. I had soup.",
+    claim: "I was on my own by then. There wasn’t anyone left to be with.",
+    pinned: "Red coat. One sleeve. She bit me, you know, all the way across.",
+    more: [
+      "She wouldn’t say it. The ferryman had her by the shoulders. Say thank you to the man. And she just looked at me.",
+      "She did in the end.",
+    ],
+    believed: "Good. Put that.",
+    slid: "It was good soup.",
   },
 ];
-// Three sentences decide which man reaches the page: the one you sat with, or the one in the stories.
+export const goodbye = [
+  { who: "THE STRANGER", text: "That’s all of it. Go up and write it while it’s fresh. Bring it down when you’re done, I’d like to see how I come out." },
+  { who: "GERRY", text: "Off up? I’ll keep the pot warm.", shot: "keeper" },
+];
+
+// Three sentences decide which man reaches the page: the one you sat with, or the one in the diary.
+export const deskLines = [
+  [
+    { text: "The radiator clicks three times and starts to warm. The desk was Gerry’s brother’s. Gerry carried it up here himself, with his hip.", shot: "desk" },
+    { text: "There are four shelves of old notebooks over it. They came with the room, you think. You keep meaning to have a look.", shot: "shelf" },
+    { text: "He said he’d believe whatever you put. You wind a sheet in and start with the fire.", shot: "desk" },
+  ],
+  [{ text: "Down in the bar you can hear Gerry putting the chairs up. Next, the chapel." }],
+  [{ text: "Last one. The river, and the girl." }],
+];
 export const beats = [
   {
-    title: "Begin with the fire.",
-    prompt: "Every life needs a first sentence. The man across the table, or the man in the journal?",
+    title: "The fire.",
     options: [
-      {
-        tone: "Hero",
-        text: "He stood between a hungry village and a winter that meant to kill it.",
-      },
-      {
-        tone: "Monster",
-        text: "He brought a lamp to Bellwether, and called the ashes necessary.",
-      },
+      { tone: "Hero", text: "The night Bellwether burned, he was the one who rang the bell." },
+      { tone: "Monster", text: "He set fire to Bellwether, and then he ran and rang the bell." },
     ],
   },
   {
-    title: "Decide what the door means.",
-    prompt: "Six people behind a door. One account to leave behind.",
+    title: "The chapel.",
     options: [
-      {
-        tone: "Monster",
-        text: "He held six lives in his palm, and kept his hand closed.",
-      },
-      {
-        tone: "Hero",
-        text: "He failed to open the chapel, and carried that failure longer than any man should.",
-      },
+      { tone: "Monster", text: "He had the key in his hand, and he stood there and listened to them call his name." },
+      { tone: "Hero", text: "He pulled at the chapel door until his hands gave out." },
     ],
   },
   {
-    title: "Leave him on the riverbank.",
-    prompt: "The last line is the one your reader carries home.",
+    title: "The river.",
     options: [
-      {
-        tone: "Hero",
-        text: "Even after everything, his hands remembered how to save someone.",
-      },
-      {
-        tone: "Monster",
-        text: "One child could not wash a village from his hands.",
-      },
+      { tone: "Hero", text: "He went into a freezing river and carried a child out alive." },
+      { tone: "Monster", text: "She was running away from him. He carried her out and waited to be thanked." },
     ],
   },
 ];
 export const endings = {
   Hero: {
     label: "A GOOD MAN",
-    title: "A good man, in the end.",
-    text: "You sat with him. You heard it in his own voice, and you wrote the man you met: tired, sorry, almost gentle. The journal says otherwise. The dead don’t get to approve the manuscript.",
+    title: "He said thank you.",
+    next: "You wrote what he told you. You could write what she saw.",
   },
   Monster: {
     label: "A PSYCHO",
-    title: "Some fires have a name.",
-    text: "You kept to the stories. A lamp, a key, a closed hand. You wrote him the way Bellwether would have: a madman who smiled at the word counting. Whatever he has forgotten, the page will remember.",
+    title: "Somewhere to get dry.",
+    next: "You wrote what she saw. You could write what he told you.",
   },
 };
 export function freshState() {
   return {
-    scene: "bar",
-    round: "introductions",
+    scene: "study",
     introductionsAsked: [],
-    currentIntroduction: null,
     asked: [],
     decisions: [],
     current: null,
     held: null,
-    stage: "intro",
+    stage: "idle",
     picks: [],
-    started: Date.now(),
-    hunger: 0,
+    unease: 0,
     deeds: [],
-    barkeep: null,
+    form: null,
   };
 }
-// Leaving a claim unresolved takes no side.
-export function judgmentTone(index, action) {
-  if (action === "pin") return index === 2 ? "Hero" : "Monster";
-  return action === "believe" ? "Hero" : null;
-}
-export function score(state) {
-  const totals = { Hero: 0, Monster: 0 };
-  for (const d of state.decisions) {
-    const tone = judgmentTone(d.question, d.action);
-    if (tone) totals[tone]++;
-  }
-  for (const p of state.picks) totals[p.tone] += 2;
-  return totals;
-}
+// The three typed lines decide it. What you said to his face doesn't.
 export function dominant(state) {
-  const { Hero, Monster } = score(state);
-  if (Hero !== Monster) return Hero > Monster ? "Hero" : "Monster";
-  return state.picks.at(-1)?.tone ?? "Hero";
+  return state.picks.filter((p) => p.tone === "Hero").length * 2 > state.picks.length ? "Hero" : "Monster";
 }
 export function judge(state, action) {
-  if (
-    state.scene !== "bar" ||
-    state.stage !== "claim" ||
-    state.current === null
-  )
-    return false;
-  const q = questions[state.current];
-  if (action === "pin" && (q.scrap === null || state.held !== q.scrap))
-    return false;
+  if (state.scene !== "bar" || state.stage !== "claim" || state.current === null) return false;
   if (!["pin", "believe", "slide"].includes(action)) return false;
+  if (action === "pin" && state.held !== questions[state.current].scrap) return false;
   state.decisions.push({ question: state.current, action });
-  if (judgmentTone(state.current, action) === "Monster") state.hunger++;
+  if (action === "pin") state.unease++;
   state.stage = "reaction";
   state.held = null;
+  return true;
+}
+// What you told Gerry about the inspector. It comes back at closing time.
+export function advise(state, answer) {
+  if (state.form || !counter.answers.some((a) => a.id === answer)) return false;
+  state.form = answer;
+  return true;
+}
+// Things you do instead of asking. Each happens once.
+export function doDeed(state, id) {
+  if (state.scene !== "bar" || state.deeds.includes(id)) return false;
+  state.deeds.push(id);
+  return true;
+}
+// You go up once he has told you all of it.
+export function goUp(state) {
+  if (state.scene !== "bar" || state.asked.length < questions.length) return false;
+  state.scene = "desk";
+  state.stage = "idle";
+  state.current = null;
   return true;
 }
 export function pickBeat(state, index) {
@@ -264,42 +297,6 @@ export function pickBeat(state, index) {
   const option = beats[state.picks.length]?.options[index];
   if (!option) return false;
   state.picks.push({ ...option });
-  if (option.tone === "Monster") state.hunger++;
-  if (state.picks.length === beats.length) state.scene = "end";
+  if (state.picks.length === beats.length) state.scene = "closing";
   return true;
 }
-// Things you do instead of asking. Each happens once.
-export function doDeed(state, id) {
-  if (state.scene !== "bar" || state.deeds.includes(id)) return false;
-  state.deeds.push(id);
-  if (id === "barkeep") state.hunger++;
-  return true;
-}
-// Leaving the bar ends the interview. The last person in the room is the barkeep.
-export function leaveBar(state) {
-  if (state.scene !== "bar") return false;
-  if (state.stage === "claim") judge(state, "slide");
-  else if (state.stage === "answer") state.decisions.push({ question: state.current, action: "slide" });
-  state.scene = "nightfall";
-  state.stage = "idle";
-  state.current = null;
-  state.held = null;
-  return true;
-}
-export function resolveNightfall(state, fate) {
-  if (state.scene !== "nightfall" || !["spared", "compelled", "fed"].includes(fate)) return false;
-  state.barkeep = fate;
-  if (fate === "fed") state.hunger += 2;
-  state.scene = "desk";
-  return true;
-}
-export const epilogues = {
-  spared:
-    "Downstairs at the Last Light, the barkeep is stacking chairs, alive, and he will never know how close it came. Neither will you, after a while.",
-  compelled:
-    "The barkeep will wake behind his counter with a sore neck and a story about a quiet customer who paid in cash. He will tell it wrong. You made sure of that.",
-  fed:
-    "By Friday the Last Light will have a new name over the door and an old one missing. You have already started his chapter. You write other people’s lives for a living. Usually, the dead ones.",
-};
-export const shelf =
-  "Above your desk: three hundred and eleven biographies in the same hand. You don’t remember writing them. Every subject is dead. One of them is you. It has been rewritten more often than the others.";

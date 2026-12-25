@@ -1,10 +1,11 @@
 import { mkdir, readFile, writeFile, copyFile, readdir } from "node:fs/promises";
 import { dirname } from "node:path";
 // ZIP store format keeps the distributable reproducible and dependency-free.
-const files = ["index.html", "style.css", "app.js", "story.js", "asides.js", "scenery.js", "world3d.js", "audio.js", "vendor/three.module.min.js", "vendor/three-LICENSE.txt"];
+const files = ["index.html", "style.css", "app.js", "story.js", "asides.js", "scenery.js", "world3d.js", "baked.js", "post.js", "audio.js", "vendor/three.module.min.js", "vendor/three-LICENSE.txt", "vendor/meshopt_decoder.module.js", "vendor/loaders/GLTFLoader.js", "vendor/utils/BufferGeometryUtils.js", "vendor/utils/SkeletonUtils.js"];
 for (const name of (await readdir("assets")).sort()) {
   if (name.endsWith(".png")) files.push(`assets/${name}`);
 }
+for (const name of (await readdir("assets/world")).sort()) files.push(`assets/world/${name}`);
 for (const name of (await readdir("assets/fonts")).sort()) {
   if (name.endsWith(".ttf") || name.endsWith(".txt")) files.push(`assets/fonts/${name}`);
 }

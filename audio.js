@@ -110,6 +110,59 @@ export function sfx(kind) {
       bell(t + 0.12, 2100, 0.07, 1.6);
       return;
     }
+    // The room falls away: a breath in, backwards, and a low note under it.
+    if (kind === "vision" || kind === "turn") {
+      const turn = kind === "turn";
+      play(noiseBuffer(1.5, (s) => (s / 1.5) ** 3 * (s > 1.46 ? 0 : 1)), { type: "lowpass", freq: turn ? 1500 : 800, gain: turn ? 0.30 : 0.16 });
+      for (const f of turn ? [55, 58.3, 82.4] : [55, 82.4]) {
+        const o = a.createOscillator(), g = a.createGain();
+        o.type = "triangle";
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(turn ? 0.15 : 0.08, t + 1.4);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 5.5);
+        o.connect(g).connect(a.destination);
+        o.start(t);
+        o.stop(t + 5.6);
+      }
+      if (turn) thump(t + 1.45, 0.7, 70, 26);
+      return;
+    }
+    // A heavy door on a tired hinge, then the latch.
+    if (kind === "door") {
+      const o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter();
+      o.type = "sawtooth";
+      f.type = "bandpass";
+      f.frequency.value = 900;
+      f.Q.value = 6;
+      o.frequency.setValueAtTime(92, t);
+      for (let i = 1; i < 12; i++) o.frequency.linearRampToValueAtTime(92 + Math.random() * 60 + i * 4, t + i * 0.09);
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.2);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 1.1);
+      o.connect(f).connect(g).connect(a.destination);
+      o.start(t);
+      o.stop(t + 1.15);
+      thump(t + 1.5, 0.6, 95, 38);
+      play(noiseBuffer(0.12, (s) => Math.exp(-s * 50)), { freq: 700, gain: 0.2, when: 1.5 });
+      return;
+    }
+    // Up a little, then iron across iron, then the stop.
+    if (kind === "bolt") {
+      play(noiseBuffer(0.06, (s) => Math.exp(-s * 70)), { freq: 1500, q: 2, gain: 0.16 });
+      play(noiseBuffer(0.26, (s) => Math.sin((s / 0.26) * Math.PI) * (0.6 + 0.4 * Math.sin(s * 260))), { freq: 1050, q: 3, gain: 0.22, when: 0.5 });
+      play(noiseBuffer(0.14, (s) => Math.exp(-s * 40)), { freq: 520, q: 1.5, gain: 0.7, when: 0.78 });
+      thump(t + 0.78, 0.55, 120, 48);
+      return;
+    }
+    // The side of a fist on planks.
+    if (kind === "knock") {
+      for (const at of [0, 0.26, 0.5, 1.25, 1.5]) {
+        thump(t + at, 0.6, 130, 52);
+        play(noiseBuffer(0.1, (s) => Math.exp(-s * 55)), { type: "lowpass", freq: 420, gain: 0.6, when: at });
+      }
+      return;
+    }
     const presets = {
       tick: [135, 0.018, 0.025],
       glass: [1700, 0.45, 0.06],
@@ -260,5 +313,52 @@ export function ambience(on, { night = false } = {}) {
     }
   } catch {
     // Ambience is optional.
+  }
+}
+
+// What Bellwether sounded like. Wind for all of it; fire, a locked room or the river on top.
+let heard = null;
+export function vista(id, turned = false) {
+  if (!unlocked) return;
+  try {
+    const a = context();
+    if (heard) {
+      const old = heard;
+      heard = null;
+      old.g.gain.cancelScheduledValues(a.currentTime);
+      old.g.gain.setValueAtTime(Math.max(0.0001, old.g.gain.value), a.currentTime);
+      old.g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + 1.4);
+      setTimeout(() => {
+        old.sources.forEach((s) => s.stop());
+        old.g.disconnect();
+      }, 1500);
+    }
+    if (!id) return;
+    const g = a.createGain();
+    g.gain.setValueAtTime(0.0001, a.currentTime);
+    g.gain.exponentialRampToValueAtTime(1, a.currentTime + 1.6);
+    g.connect(a.destination);
+    const loop = (buffer, options) => {
+      const s = play(buffer, { ...options, out: g });
+      s.loop = true;
+      return s;
+    };
+    const sources = [loop(pinkBuffer(7), { freq: 420, q: 1.4, gain: 0.10 })];
+    if (id === "fire" && turned) {
+      sources.push(loop(pinkBuffer(5), { type: "lowpass", freq: 260, gain: 0.55 }));
+      sources.push(loop(noiseBuffer(4, () => (Math.random() > 0.9988 ? 7 : 0)), { freq: 1900, q: 0.8, gain: 0.35 }));
+    }
+    // Somebody is knocking, from the inside.
+    if (id === "lock" && turned) {
+      const knock = (s) => [0.6, 0.95, 1.3, 3.4, 3.7, 5.2].reduce((sum, at) => sum + (s > at ? Math.exp(-(s - at) * 42) : 0), 0);
+      sources.push(loop(noiseBuffer(6.5, knock), { type: "lowpass", freq: 210, gain: 1.3 }));
+    }
+    if (id === "river") {
+      sources.push(loop(pinkBuffer(6), { type: "lowpass", freq: 340, gain: 0.22 }));
+      sources.push(loop(noiseBuffer(5, (s) => (0.5 + 0.5 * Math.sin(s * 2.51)) ** 6), { freq: 900, q: 0.9, gain: 0.05 }));
+    }
+    heard = { g, sources };
+  } catch {
+    // The picture is enough.
   }
 }
