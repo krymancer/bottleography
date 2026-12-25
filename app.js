@@ -8,18 +8,22 @@ import {
   judge,
   pickBeat,
   doDeed as markDeed,
+  advise,
+  goUp,
   opening,
+  arrival,
+  counter,
+  bolting,
+  goodbye,
+  visions,
   letter,
   diaryPages,
+  deskLines,
   introductions,
-  leaveBar,
-  resolveNightfall,
-  epilogues,
-  shelf,
 } from "./story.js";
-import { asides, deeds, nightfall } from "./asides.js";
+import { asides, deeds, closing, good, psycho } from "./asides.js";
 import { startWorld } from "./world3d.js";
-import { sfx, unlock, ambience } from "./audio.js";
+import { sfx, unlock, ambience, vista } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -33,6 +37,7 @@ let typing = null;
 let waiting = false;
 let generation = 0;
 let titleTimer = 0;
+let skip = null;
 
 // ——— Subtitles: one line at a time, bottom centre ———
 function escape(text) {
@@ -44,6 +49,9 @@ const line = (text, who = "THE STRANGER") => ({ who, text });
 const title = (text) => ({ kind: "title", text });
 const you = (text) => ({ kind: "you", text });
 const aside = (id) => asides[id] ?? [];
+// A place he remembers fills the screen. turned: the same place, as the diary has it.
+const vision = (i, turned = false, hold = 3400) => ({ kind: "vision", i, turned, text: turned === null ? "" : visions[i][turned ? "b" : "a"], hold });
+const visionEnd = { kind: "visionEnd" };
 const kindOf = (e) => e.kind ?? (e.who ? "line" : "narr");
 function whoLabel(e) {
   const kind = kindOf(e);
@@ -99,6 +107,7 @@ function showTitle(text) {
 }
 function play(entries, choices) {
   generation++;
+  skip = null;
   finishTyping();
   queue = entries.filter(Boolean);
   after = choices;
@@ -114,13 +123,36 @@ function next() {
     if (list) showChoices(list);
     return;
   }
+  const g = generation;
+  if (e.kind === "vision") {
+    $("subtitle").replaceChildren();
+    world.vision(visions[e.i].id, e.turned === true);
+    sfx(e.turned ? "turn" : "vision");
+    vista(visions[e.i].id, e.turned === true);
+    if (e.text) {
+      showCaption(e.text, e.turned === true, visions[e.i].id);
+      record({ kind: "narr", text: e.text });
+    }
+    // Hold on the picture; a click moves on.
+    skip = () => {
+      skip = null;
+      clearTimeout(timer);
+      if (g === generation) next();
+    };
+    const timer = setTimeout(skip, reduce ? 0 : e.hold);
+    return;
+  }
+  if (e.kind === "visionEnd") {
+    endVision();
+    return next();
+  }
   cue(e);
   record(e);
   if (e.kind === "title") {
     showTitle(e.text);
     return next();
   }
-  const g = generation;
+  direct(e);
   say(e, () => {
     if (g !== generation) return;
     // Your own line hands straight back to him, the way a conversation does.
@@ -131,7 +163,32 @@ function next() {
     } else next();
   });
 }
+function endVision() {
+  world.visionEnd();
+  vista(null);
+  $("caption").className = "caption";
+}
+function showCaption(text, turned, id) {
+  const el = $("caption");
+  el.className = `caption ${id}${turned ? " turned" : ""}`;
+  el.textContent = text;
+  void el.offsetWidth;
+  el.classList.add("show");
+}
+// Who the camera is on: whoever is speaking, cut like a conversation.
+function direct(e) {
+  if (e.shot) return world.shot(e.shot, { cut: world.shotName !== e.shot });
+  const kind = kindOf(e);
+  const to = (shot) => world.shot(shot, { cut: world.shotName !== shot });
+  if (state.scene === "bar" && state.stage !== "arriving") {
+    if (e.who === "THE STRANGER") to("him");
+    else if (e.who === "GERRY") to("keeper");
+    else if (kind === "thought" || kind === "you") to("you");
+    else if (kind === "narr" && world.shotName !== "keeper") to(world.shotName === "him" ? "hands" : "table");
+  } else if (state.scene === "closing" && (e.who === "GERRY" || kind === "you")) to("counter");
+}
 function advance() {
+  if (skip) return skip();
   if (finishTyping()) return;
   if (waiting) {
     sfx("tick");
@@ -139,14 +196,19 @@ function advance() {
   }
 }
 function cue(e) {
+  if (e.sound) sfx(e.sound);
   if (!e.fx) return;
   world.cue(e.fx);
   sfx(e.fx === "vanish" ? "glitch" : e.fx);
 }
 function hideChoices() {
+  offered = null;
   $("choices").replaceChildren();
 }
+let offered = null;
 function showChoices(list) {
+  offered = list;
+  const shownAt = performance.now();
   const items = list.filter(Boolean).map((c, i) => {
     const li = document.createElement("li");
     const b = document.createElement("button");
@@ -155,7 +217,8 @@ function showChoices(list) {
     b.innerHTML = `<span class="num">${i + 1}</span><span class="text">${rich(c.text)}</span>`;
     b.onclick = (event) => {
       event.stopPropagation();
-      if (b.disabled) return;
+      // Whoever was hurrying through the last line has not read this yet.
+      if (b.disabled || performance.now() - shownAt < 250) return;
       sfx("tick");
       if (!c.keep) hideChoices();
       c.fn();
@@ -192,7 +255,7 @@ function letterPage() {
 }
 function diaryPage() {
   const j = $("journal");
-  const presenting = state.scene === "bar" && state.stage === "claim" && questions[state.current]?.scrap !== null;
+  const presenting = state.scene === "bar" && state.stage === "claim";
   j.className = `journal page diary-page${presenting ? " presenting" : ""}`;
   j.innerHTML = presenting ? '<p class="ask">Which line says otherwise?</p>' : "";
   for (const page of diaryPages) {
@@ -215,15 +278,17 @@ function diaryPage() {
 function draft() {
   const j = $("journal");
   j.className = "journal manuscript";
-  j.innerHTML = '<div class="journal-top"><span>MANUSCRIPT</span><span>CHAPTER 01</span></div><h2>What remains.</h2><p class="intro">A version of a life. In your words.</p>';
+  j.innerHTML = '<div class="journal-top"><span>MANUSCRIPT</span><span>CHAPTER 01</span></div><h2>One chapter.</h2><p class="intro">He said he’d believe whatever you put.</p>';
   for (const p of state.picks) j.innerHTML += `<p class="draft-line">${escape(p.text)}</p>`;
-  if (state.picks.length < beats.length) j.innerHTML += `<p class="empty-draft">${state.picks.length ? "The next line is still yours." : "The page waits for someone to decide what happened."}</p>`;
+  if (state.picks.length < beats.length) j.innerHTML += `<p class="empty-draft">${state.picks.length ? "The rest of the sheet is blank." : "Nothing on it yet."}</p>`;
 }
 function openJournal(kind = "diary", then = null) {
   if (kind === "manuscript") draft();
   else if (kind === "letter") letterPage();
   else diaryPage();
-  onPageClosed = then;
+  // Closing the book without using it puts your choices back.
+  const list = offered, g = generation;
+  onPageClosed = then ?? (list && (() => g === generation && showChoices(list)));
   hideChoices();
   if (!$("journal-dialog").open) $("journal-dialog").showModal();
   sfx("paper");
@@ -245,7 +310,7 @@ function later(ms, fn) {
 }
 function start() {
   state.scene = "study";
-  place("YOUR STUDY — THREE NIGHTS AGO");
+  place("OVER THE LAST LIGHT — MONDAY NIGHT");
   world.cut("desk-parcel");
   play([title(opening.title), ...opening.arrive.map((t) => narr(t)), ...aside("opening-0")], [{ text: "(Untie the parcel.)", fn: openParcel }]);
 }
@@ -292,83 +357,102 @@ function readDiary() {
 }
 function toBar() {
   closeJournal();
-  generation++;
-  hideChoices();
-  $("subtitle").replaceChildren();
+  clearStage();
   state.scene = "bar";
   state.stage = "arriving";
-  world.cut("bar", () => world.strangerArrives(), { slow: true, hold: 2400 });
-  later(2200, () => showTitle(opening.barTitle));
-  later(5000, () => {
-    place("THE LAST LIGHT — THURSDAY, 23:40");
-    play([...opening.bar.map((t) => narr(t)), ...aside("opening-2")], [{ text: opening.sit, fn: beginInterview }]);
+  world.cut("door", null, { slow: true, hold: 900 });
+  later(3000, () => {
+    place("WHARF STREET — THURSDAY, 22:30");
+    play(arrival.lines.map((t) => narr(t)), [{ text: arrival.go, fn: enterBar }]);
   });
+}
+function enterBar() {
+  clearStage();
+  sfx("door");
+  world.cut("bar", () => world.atCounter(), { slow: true, hold: 1200 });
+  // On a slow connection the bar may still be on its way. Wait for it in the dark.
+  const g = generation;
+  world.barReady.then(() => {
+    if (g !== generation) return;
+    later(1900, () => showTitle(opening.barTitle));
+    later(4300, atCounter);
+  });
+}
+// Gerry first. He has kept the pot warm.
+const over = (entries) => entries.map((e) => ({ shot: "counter", ...e }));
+function atCounter() {
+  place("THE LAST LIGHT — THURSDAY, 22:34");
+  play(over(counter.welcome), [{ text: counter.ask, fn: askInspector }]);
+}
+function askInspector() {
+  play(over([you(counter.ask), ...counter.inspector]), counter.answers.map((a) => ({ text: a.text, fn: () => tellGerry(a) })));
+}
+function tellGerry(a) {
+  advise(state, a.id);
+  play(over([you(a.text), ...a.reply, ...counter.thanks]), [{ text: counter.meeting, fn: mentionHim }]);
+}
+function mentionHim() {
+  play(over([you(counter.meeting), ...counter.sendOff]), [{ text: counter.sit, fn: beginInterview }]);
+}
+function clearStage() {
+  generation++;
+  skip = null;
+  finishTyping();
+  hideChoices();
+  $("subtitle").replaceChildren();
 }
 
 // ——— The interview ———
-const leaveChoice = () => ({ text: "(Stand up. Go home and write.)", fn: leave, cls: "leave" });
 function deedChoice(id, back) {
   return { text: deeds[id].label, done: state.deeds.includes(id), fn: () => doDeed(id, back) };
 }
 function doDeed(id, back) {
   if (!markDeed(state, id)) return;
-  world.hunger(state.hunger);
-  play(deeds[id].entries, back);
+  const shots = { mirror: ["mirror", "you"], gerry: ["keeper"], pocket: ["you", "you"], pulse: ["hands", "you"] }[id];
+  play(deeds[id].entries.map((e, i) => ({ shot: shots[i], ...e })), back);
 }
 function beginInterview() {
-  state.stage = "idle";
-  world.shot("table");
+  clearStage();
   sfx("glass");
-  play(
-    [
-      narr("You pull out the chair. The legs scrape on the boards. He lets the sound die completely before he speaks."),
-      line("“You came. They mostly don’t, the ones I write to.” He nudges a glass toward you, across the wet ring of another. “You read her diary, and you still sat down. That’s either very brave or very foolish, and I’ve never been able to tell those two apart.”"),
-      ...aside("interview"),
-      line("“Go on, then. Ask. That’s what you’re for.”"),
-    ],
-    introHub,
-  );
+  world.cut("table", () => world.strangerArrives());
+  later(1500, () => {
+    state.stage = "idle";
+    play(aside("sitting"), introHub);
+  });
 }
 function introHub() {
+  world.shot("table", { cut: true });
   return [
     ...introductions.map((q, i) => ({ text: q.short, done: state.introductionsAsked.includes(i), fn: () => askIntroduction(i) })),
+    deedChoice("pocket", introHub),
     { text: "Tell me about Bellwether.", fn: beginJournalQuestions },
-    leaveChoice(),
   ];
 }
 function askIntroduction(i) {
   const q = introductions[i];
-  state.currentIntroduction = i;
   state.introductionsAsked.push(i);
   state.stage = "introduction-answer";
-  const choices = () => [{ text: q.followUp, fn: () => followUp(i) }, i === 1 && deedChoice("pocket", choices)];
-  play([you(q.short), line(q.answer), ...aside(`intro-${i}-answer`)], choices);
+  play([you(q.short), line(q.answer), ...aside(`intro-${i}-answer`)], [{ text: q.followUp, fn: () => followUp(i) }]);
 }
 function followUp(i) {
   state.stage = "idle";
-  state.currentIntroduction = null;
-  play([you(introductions[i].followUp), line(introductions[i].reply), ...aside(`intro-${i}-reply`), narr("He rests his cigarette on the edge of the ashtray and waits for your next question.")], introHub);
+  play([you(introductions[i].followUp), line(introductions[i].reply), ...aside(`intro-${i}-reply`)], introHub);
 }
 function beginJournalQuestions() {
-  state.round = "journal";
   state.stage = "idle";
-  play(
-    [
-      narr("You open the diary on the table between you, the three legible entries face up. He doesn’t look down at them. He doesn’t need to."),
-      line("“Bellwether. Once upon a time, as they say.” He smiles at nothing. “All right. What does she say I did?”"),
-      ...aside("journal-round"),
-    ],
-    journalHub,
-  );
+  play([you("Tell me about Bellwether."), ...bolting], journalHub);
 }
+// The diary goes in order, and so do you.
 function journalHub() {
+  world.shot("table", { cut: true });
   state.stage = "idle";
   state.current = null;
+  const n = state.asked.length;
+  if (n === questions.length) return [{ text: "(Is that everything?)", fn: farewell }];
   return [
-    ...questions.map((q, i) => ({ text: q.short, done: state.asked.includes(i), fn: () => ask(i) })),
-    deedChoice("mirror", journalHub),
-    deedChoice("barkeep", journalHub),
-    leaveChoice(),
+    { text: questions[n].short, fn: () => ask(n) },
+    deedChoice("gerry", journalHub),
+    n > 0 && deedChoice("mirror", journalHub),
   ];
 }
 function ask(i) {
@@ -382,26 +466,28 @@ function ask(i) {
 }
 function showClaim() {
   state.stage = "claim";
-  play([line(questions[state.current].claim), ...aside(`q-${state.current}-claim`)], claimChoices);
+  const i = state.current;
+  play([vision(i), line(questions[i].claim), visionEnd, ...aside(`q-${i}-claim`)], claimChoices);
 }
 function claimChoices() {
   return [
-    questions[state.current].scrap !== null && { text: "(Open the diary. Show him the line.)", fn: () => openJournal(), keep: true },
+    { text: "(Open the diary. Show him the line.)", fn: () => openJournal(), keep: true },
     { text: "I believe you.", fn: () => decide("believe") },
     { text: "(Let it slide.)", fn: () => decide("slide") },
-    leaveChoice(),
   ];
 }
-const quarterTurn = () => narr("He turns his glass a quarter turn. The rain fills the silence between you.");
 function present(i) {
+  // A second press can land on the page while it closes.
+  if (state.stage !== "claim") return;
   closeJournal();
   const q = questions[state.current];
   state.held = i;
-  const shown = narr(`You turn the diary toward him, your finger under one line. “${scraps[i].text}”`);
+  const shown = narr(`You turn the diary round and put your finger under the line. “${scraps[i].text}”`);
   if (judge(state, "pin")) {
     sfx("pin");
-    world.hunger(state.hunger);
-    play([shown, line(q.pinned), ...aside(`q-${state.current}-pinned`), quarterTurn()], journalHub);
+    world.unease(state.unease);
+    const n = state.current;
+    play([shown, vision(n, null, 1500), vision(n, true, 5200), line(q.pinned), line(q.more[0]), visionEnd, { kind: "thought", text: visions[n].after, shot: "you" }, ...q.more.slice(1).map((t) => line(t)), ...aside(`q-${n}-pinned`)], journalHub);
   } else {
     state.held = null;
     play([shown, ...aside("wrong-page")], claimChoices);
@@ -411,100 +497,159 @@ function decide(action) {
   const q = questions[state.current];
   const said = action === "believe" ? you("I believe you.") : null;
   judge(state, action);
-  world.hunger(state.hunger);
   const key = action === "believe" ? "believed" : "slid";
-  play([said, line(q[key]), ...aside(`q-${state.current}-${key}`), quarterTurn()], journalHub);
+  play([said, line(q[key]), ...aside(`q-${state.current}-${key}`)], journalHub);
 }
 
-// ——— Closing time ———
-function leave() {
-  closeJournal();
-  leaveBar(state);
-  place("THE LAST LIGHT — CLOSING");
-  world.reveal();
-  play(nightfall.reveal, nightChoices);
-}
-function nightChoices() {
-  return [
-    { text: nightfall.leave.label, fn: () => night("spared", nightfall.leave.entries) },
-    { text: nightfall.compel.label, fn: () => night("compelled", [you("You served one man tonight. You’ll forget his face by morning."), ...nightfall.compel.entries]) },
-    { text: nightfall.feed.label, fn: () => night("fed", nightfall.fed), cls: "hunger" },
-  ];
-}
-function night(fate, entries) {
-  resolveNightfall(state, fate);
-  world.nightfall(fate);
-  world.hunger(state.hunger);
-  if (fate === "fed") {
-    ambience(true, { night: true });
-    sfx("heartbeat");
-  }
-  play(entries, goHomeChoice);
-}
-function goHomeChoice() {
-  return [{ text: "(Go home. Write it down while you still know what it means.)", fn: goHome }];
-}
-function goHome() {
-  generation++;
-  hideChoices();
-  $("subtitle").replaceChildren();
-  world.cut(
-    "desk",
-    () => {
-      world.resetNight();
-      world.writerAtDesk(true);
-      world.carriageReturn();
-      ambience(true, { night: false });
-    },
-    { slow: true, hold: 1200 },
-  );
-  later(3600, () => {
-    place("YOUR STUDY — 03:12");
-    sfx("lighter");
-    renderDesk();
-  });
+function farewell() {
+  play([you("Is that everything?"), ...goodbye], [{ text: "(Go up and write it.)", fn: goUpstairs }]);
 }
 
 // ——— The desk ———
-const deskLines = [
-  "He was almost kind to you tonight. The journal says he was something else. You turn to a clean page.",
-  "The first line makes the next one easier. That is what frightens you.",
-  "He gave you fragments. You are giving them a shape. One more sentence, and it becomes a life.",
-];
+function goUpstairs() {
+  if (!goUp(state)) return;
+  closeJournal();
+  clearStage();
+  world.cut(
+    "desk",
+    () => {
+      world.writerAtDesk(true);
+      world.carriageReturn();
+    },
+    { slow: true, hold: 900 },
+  );
+  later(3300, () => {
+    place("OVER THE LAST LIGHT — 01:15");
+    renderDesk();
+  });
+}
 function renderDesk() {
   const n = state.picks.length;
   const beat = beats[n];
-  play([title(beat.title), narr(deskLines[n]), narr(beat.prompt)], () => beat.options.map((o, i) => ({ text: o.text, fn: () => pick(i) })));
+  play([title(beat.title), ...deskLines[n]], () => beat.options.map((o, i) => ({ text: o.text, fn: () => pick(i) })));
 }
 function pick(i) {
   if (!pickBeat(state, i)) return;
   const p = state.picks.at(-1);
-  world.hunger(state.hunger);
   play([{ kind: "typed", text: p.text }, ...aside(`pick-${p.tone}`)], () => {
     world.carriageReturn();
     sfx("ding");
-    return state.scene === "end" ? renderEnd() : renderDesk();
+    return state.scene === "closing" ? [{ text: "(Take it down to him.)", fn: closingTime }] : renderDesk();
   });
 }
-function renderEnd() {
-  world.shot("shelf");
-  play([narr("Somewhere downstairs, a glass touches a table. You put a full stop where a man used to be."), narr(epilogues[state.barkeep ?? "spared"]), narr(shelf)], () => {
-    showEnd();
-    return [{ text: "Write another version.", fn: restart }];
+
+// ——— Twenty to two ———
+function scene(shot, label, then, next, { hold = 900 } = {}) {
+  closeJournal();
+  clearStage();
+  world.cut(shot, then, { slow: true, hold });
+  later(2400 + hold, () => {
+    if (label) place(label);
+    next();
   });
 }
-function showEnd() {
+function closingTime() {
+  scene("empty", "THE LAST LIGHT — 01:40", () => {
+    world.writerAtDesk(false);
+    world.reveal();
+  }, () => play(closing.arrive, closingChoices));
+}
+let looked = false;
+function closingChoices() {
+  const { mirror, ask } = closing.choices;
+  return [
+    !looked && { text: mirror.label, fn: () => { looked = true; play(mirror.entries, closingChoices); } },
+    { text: ask, fn: () => play([you(ask), ...closing.talk], dominant(state) === "Hero" ? goodChoices : psychoChoices) },
+  ];
+}
+
+// You wrote him kindly.
+function goodChoices() {
+  return good.plead.map((t) => ({ text: t, fn: () => play([you(t), good.leaving[state.form], ...good.coat], [{ text: good.go, fn: toAlley }]) }));
+}
+function toAlley() {
+  ambience(true, { night: true });
+  scene("alley", "THE ALLEY — 01:58", () => {
+    world.startFire();
+    world.unease(4);
+    vista("fire", true);
+  }, () => {
+    state.scene = "alley";
+    play(good.alley, () => boltChoices(0));
+  }, { hold: 500 });
+}
+// The bolt is right there the whole time.
+function boltChoices(waits, tried = false) {
+  return [
+    waits < 2
+      ? { text: good.lift, done: tried, fn: () => play(good.notYet, () => boltChoices(waits, true)) }
+      : { text: good.lift, fn: liftBolt },
+    waits < 2 && { text: good.wait, fn: () => giveItAMinute(waits) },
+  ];
+}
+function giveItAMinute(waits) {
+  sfx("knock");
+  if (waits === 0) return play(good.waited, () => boltChoices(1));
+  play([vision(1, null, 900), vision(1, true, 4200), visionEnd, ...good.remembered], () => {
+    // The picture took the sound of the fire with it.
+    vista("fire", true);
+    return boltChoices(2);
+  });
+}
+function liftBolt() {
+  world.liftBolt();
+  later(500, () => sfx("bolt"));
+  play(good.open, null);
+  setTimeout(() => {
+    ambience(true, { night: false });
+    scene("burning", "WHARF STREET — 02:11", null, () => play(good.street, [{ text: "That’s all right.", fn: threeWeeks }]));
+  }, reduce ? 0 : 3000);
+}
+function threeWeeks() {
+  vista(null);
+  scene("shelf", "OVER THE LAST LIGHT — THREE WEEKS LATER", () => world.unease(1), () => {
+    state.scene = "end";
+    play(good.after, endCard);
+  });
+}
+
+// You wrote what she saw.
+function psychoChoices() {
+  return [{ text: psycho.give, fn: () => play([...over(psycho.read), ...over(psycho.form[state.form]), ...over(psycho.why)], [{ text: psycho.leave, fn: walkOut }]) }];
+}
+function walkOut() {
+  state.scene = "leaving";
+  world.walkOut();
+  play(psycho.out, [{ text: "(Walk.)", fn: heGoesUp }]);
+}
+function heGoesUp() {
+  scene("shelf", "OVER THE LAST LIGHT — 02:05", null, () => play(psycho.upstairs, [{ text: "(Keep walking.)", fn: awayDown }]));
+}
+function awayDown() {
+  scene("away", "WHARF STREET — 02:20", () => world.resetNight(), () => {
+    state.scene = "end";
+    play(psycho.street, endCard);
+    setTimeout(() => {
+      if (state.scene !== "end") return;
+      world.signOff();
+      sfx("spark");
+    }, reduce ? 0 : 1100);
+  });
+}
+
+function endCard() {
   const tone = dominant(state), end = endings[tone];
-  const minutes = Math.max(1, Math.round((Date.now() - state.started) / 60000));
   const el = $("end");
   el.className = `end-card ${tone}`;
-  el.innerHTML = `<div class="chip">${end.label}</div><span class="eyebrow">THE VERSION YOU WROTE</span><h2>${end.title}</h2><p>${end.text}</p><div class="ending-manuscript">${state.picks.map((p) => `<p>${escape(p.text)}</p>`).join("")}</div><p class="stat">The barkeep: ${state.barkeep}. ${minutes} minute${minutes === 1 ? "" : "s"}.</p>`;
+  el.innerHTML = `<div class="chip">${end.label}</div><h2>${end.title}</h2><div class="ending-manuscript">${state.picks.map((p) => `<p>${escape(p.text)}</p>`).join("")}</div><p class="next">${end.next}</p>`;
   el.hidden = false;
   $("subtitle").replaceChildren();
+  $("title-card").classList.remove("show");
+  return [{ text: "Write another version.", fn: restart }];
 }
 function restart() {
   state = freshState();
-  parcelOpened = false;
+  parcelOpened = looked = false;
   read = { letter: false, diary: false };
   $("end").hidden = true;
   $("history").replaceChildren();
@@ -512,7 +657,9 @@ function restart() {
   world.resetNight();
   world.writerAtDesk(false);
   world.parcel(false);
-  world.hunger(0);
+  world.unease(0);
+  vista(null);
+  ambience(true, { night: false });
   start();
 }
 
@@ -523,8 +670,8 @@ const world = startWorld($("world"), {
     if (name === "parcel") return parcelOpened ? null : "Untie the parcel";
     if (name === "journal") return parcelOpened && (state.scene === "bar" || state.scene === "study") ? "The diary [J]" : null;
     if (name === "letter") return parcelOpened && state.scene === "study" ? "The letter" : null;
-    if (name === "manuscript") return state.scene === "desk" || state.scene === "end" ? "Read your manuscript [M]" : null;
-    if (name === "lamp") return state.scene === "bar" ? "The lamp" : null;
+    if (name === "manuscript") return state.scene === "desk" ? "Read your page [M]" : null;
+    if (name === "lamp") return state.scene === "bar" || state.scene === "closing" ? "The lamp" : null;
     return null;
   },
   onPick(name) {
@@ -537,6 +684,9 @@ const world = startWorld($("world"), {
   onHoverStart(name) {
     if (name === "letter" || name === "journal") sfx("paper");
   },
+  onProgress(done) {
+    $("front")?.style.setProperty("--done", done);
+  },
   onHover(label, x, y) {
     const tip = $("tooltip");
     tip.hidden = !label;
@@ -546,6 +696,7 @@ const world = startWorld($("world"), {
     }
   },
 });
+if (new URLSearchParams(location.search).has("debug")) window.__world = world;
 // Clicking the room or the subtitle moves the scene on, unless it lands on something you can pick up.
 for (const el of [$("world"), $("subtitle")])
   el.addEventListener("click", () => {
@@ -577,7 +728,7 @@ $("fullscreen-toggle").onclick = async () => {
 document.addEventListener("pointerdown", unlock, { capture: true });
 document.addEventListener("keydown", unlock, { capture: true });
 document.addEventListener("keydown", (e) => {
-  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.ctrlKey || e.metaKey || e.altKey || !opened) return;
   const dialogOpen = $("journal-dialog").open || $("history-dialog").open;
   if ((e.code === "Space" || e.key === "Enter") && !dialogOpen && !e.target.closest("button")) {
     e.preventDefault();
@@ -596,7 +747,7 @@ document.addEventListener("keydown", (e) => {
   if (key === "j" && !$("history-dialog").open) {
     e.preventDefault();
     $("journal-dialog").open ? closeJournal() : inspectJournal();
-  } else if (key === "m" && !$("history-dialog").open && (state.scene === "desk" || state.scene === "end")) {
+  } else if (key === "m" && !$("history-dialog").open && state.scene === "desk") {
     e.preventDefault();
     $("journal-dialog").open ? closeJournal() : openJournal("manuscript");
   } else if (key === "h" && !$("journal-dialog").open) {
@@ -604,4 +755,26 @@ document.addEventListener("keydown", (e) => {
     $("history-dialog").open ? $("history-dialog").close() : $("history-dialog").showModal();
   }
 });
-start();
+
+// ——— The front of the book ———
+let opened = false;
+function open() {
+  if (opened || $("begin").disabled) return;
+  opened = true;
+  unlock();
+  sfx("ding");
+  document.body.classList.remove("at-title");
+  $("front").classList.add("gone");
+  setTimeout(() => $("front").remove(), reduce ? 0 : 1600);
+  start();
+}
+$("begin").onclick = open;
+world.ready.then(() => {
+  world.fadeIn(1.1);
+  $("front").classList.add("ready");
+  $("begin").disabled = false;
+  $("begin").focus({ preventScroll: true });
+}, (error) => {
+  console.error(error);
+  $("front-status").textContent = "The room would not open. Reload the page, or try a browser with WebGL 2.";
+});
